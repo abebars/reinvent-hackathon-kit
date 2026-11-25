@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kit Live</title>
+<style>
+  :root { --bg:#0b0d12; --panel:#141822; --line:#232a38; --text:#e8ecf3; --muted:#8a93a6;
+          --device:#4fb3ff; --agent:#ffb547; --user:#7ee787; --cmd:#ff7b9c; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:15px/1.45 system-ui, -apple-system, Segoe UI, sans-serif; }
+  header { display:flex; align-items:center; gap:12px; padding:16px 20px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0; letter-spacing:.3px; }
+  .dot { width:10px; height:10px; border-radius:50%; background:var(--muted); }
+  .dot.live { background:var(--user); box-shadow:0 0 10px var(--user); }
+  #status { color:var(--muted); font-size:13px; }
+  main { display:grid; grid-template-columns: 1fr 360px; gap:16px; padding:16px 20px; max-width:1300px; margin:0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px; min-width:0; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin:0 0 10px; }
+  #timeline { list-style:none; margin:0; padding:0; max-height:75vh; overflow:auto; }
+  #timeline li { display:grid; grid-template-columns: 72px 1fr; gap:10px; padding:10px 4px; border-bottom:1px solid var(--line); animation: in .35s ease; }
+  @keyframes in { from { opacity:0; transform: translateY(-6px);} to { opacity:1; transform:none; } }
+  .time { color:var(--muted); font-variant-numeric: tabular-nums; font-size:12px; padding-top:2px; }
+  .tag { display:inline-block; font-size:11px; font-weight:600; padding:1px 7px; border-radius:99px; margin-right:6px; color:#0b0d12; }
+  .src-device .tag { background:var(--device); } .src-agent .tag { background:var(--agent); }
+  .src-user .tag { background:var(--user); } .kind-command .tag { background:var(--cmd); }
+  .body { overflow-wrap:anywhere; }
+  .meta { color:var(--muted); font-size:12px; }
+  form { display:flex; gap:8px; }
+  input { flex:1; min-width:0; background:#0f131b; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:10px; font:inherit; }
+  button { background:var(--agent); color:#111; border:0; border-radius:8px; padding:10px 14px; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  #reply { margin-top:12px; white-space:pre-wrap; }
+  #big { font-size: 28px; line-height:1.25; min-height: 2.5em; margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <span id="dot" class="dot"></span>
+  <h1>Kit Live</h1>
+  <span id="status">connecting…</span>
+</header>
+<main>
+  <section>
+    <h2>What the agent and devices are doing</h2>
+    <ul id="timeline" aria-live="polite"></ul>
+  </section>
+  <aside>
+    <section>
+      <h2>On screen now</h2>
+      <div id="big">Waiting for the agent…</div>
+    </section>
+    <section style="margin-top:16px">
+      <h2>Ask the agent</h2>
+      <form id="ask">
+        <input id="prompt" placeholder="Try: say hello on laptop-1" autocomplete="off">
+        <button id="send">Send</button>
+      </form>
+      <div id="reply" class="meta"></div>
+    </section>
+  </aside>
+</main>
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  let apiUrl = params.get('api');
+  if (!apiUrl) {
+    try { apiUrl = (await (await fetch('config.json', { cache: 'no-store' })).json()).apiUrl; } catch (_) {}
+  }
+  if (!apiUrl) { $('status').textContent = 'No API URL. Open with ?api=<ApiUrl output>'; return; }
+  apiUrl = apiUrl.replace(/\/$/, '');
+
+  const seen = new Set();
+  let since = '0';
+  const fmt = (ts) => new Date(Number(ts)).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+  const text = (e) => (e.data && (e.data.text || e.data.message)) || JSON.stringify(e.data || {});
+
+  function render(e) {
+    if (seen.has(e.sk)) return;
+    seen.add(e.sk);
+    const li = document.createElement('li');
+    const isCmd = String(e.kind || '').startsWith('command.');
+    li.className = `src-${e.source || 'device'}${isCmd ? ' kind-command' : ''}`;
+    const time = document.createElement('div'); time.className = 'time'; time.textContent = fmt(e.ts);
+    const body = document.createElement('div'); body.className = 'body';
+    const tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = isCmd ? 'action' : (e.source || 'device');
+    const kind = document.createElement('strong'); kind.textContent = `${e.kind} `;
+    const dev = document.createElement('span'); dev.className = 'meta'; dev.textContent = `· ${e.deviceId}`;
+    const detail = document.createElement('div'); detail.textContent = text(e);
+    body.append(tag, kind, dev, detail);
+    li.append(time, body);
+    $('timeline').prepend(li);
+    if (isCmd && e.data && e.data.text) $('big').textContent = e.data.text;
+    else if (e.kind === 'agent.reply') $('big').textContent = text(e);
+  }
+
+  async function poll() {
+    try {
+      const res = await fetch(`${apiUrl}/events?since=${since}&limit=50`);
+      const { events = [] } = await res.json();
+      events.slice().reverse().forEach(render);
+      if (events.length) since = events[0].sk.split('#')[0];
+      $('dot').classList.add('live'); $('status').textContent = 'live';
+    } catch (err) {
+      $('dot').classList.remove('live'); $('status').textContent = 'reconnecting…';
+    }
+  }
+  poll(); setInterval(poll, 1000);
+
+  $('ask').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const prompt = $('prompt').value.trim();
+    if (!prompt) return;
+    $('send').disabled = true; $('reply').textContent = 'Thinking…';
+    try {
+      const res = await fetch(`${apiUrl}/ask`, { method:'POST', headers:{ 'content-type':'application/json' },
+        body: JSON.stringify({ prompt, actorId: 'dashboard' }) });
+      const body = await res.json();
+      $('reply').textContent = body.reply || body.error || '';
+      $('prompt').value = '';
+    } catch (err) { $('reply').textContent = `Failed: ${err}`; }
+    finally { $('send').disabled = false; }
+  });
+})();
+</script>
+</body>
+</html>

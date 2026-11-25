@@ -1,0 +1,164 @@
+import { AgentCoreApplication, type AgentCoreApplicationProps } from '@aws/agentcore-cdk';
+import {
+  CfnOutput,
+  Duration,
+  RemovalPolicy,
+  Stack,
+  type StackProps,
+  aws_apigatewayv2 as apigw,
+  aws_apigatewayv2_integrations as integrations,
+  aws_cloudfront as cloudfront,
+  aws_cloudfront_origins as origins,
+  aws_dynamodb as dynamodb,
+  aws_events as events,
+  aws_iam as iam,
+  aws_iot as iot,
+  aws_lambda as lambda,
+  aws_logs as logs,
+  aws_s3 as s3,
+  aws_s3_deployment as s3deploy,
+} from 'aws-cdk-lib';
+import { Construct } from 'constructs';
+import * as fs from 'fs';
+import * as path from 'path';
+
+/** Repo root, found by walking up to AGENTS.md (works from lib/ and from compiled dist/lib/). */
+function repoRoot(start = __dirname): string {
+  let dir = start;
+  while (!fs.existsSync(path.join(dir, 'AGENTS.md'))) {
+    const parent = path.dirname(dir);
+    if (parent === dir) throw new Error('AGENTS.md not found above ' + start);
+    dir = parent;
+  }
+  return dir;
+}
+
+export interface AgentCoreStackProps extends StackProps {
+  /** Props for the AgentCore application, produced by transformAgentCoreJson from agentcore/agentcore.json. */
+  application: AgentCoreApplicationProps;
+}
+
+/** Topic layout shared by the agent, the device API and MQTT devices. Keep in sync with devices/adapters/base.py. */
+const TOPIC_PREFIX = 'hackkit';
+
+/**
+ * One stack for the whole kit:
+ *   - AgentCore application (runtime + memory) declared in agentcore/agentcore.json
+ *   - Device plane: events table, EventBridge bus, HTTP API, IoT Core rule
+ *   - Live dashboard: S3 + CloudFront
+ *
+ * Devices talk to the HTTP API (or MQTT). The API stores the event, publishes it on the bus and,
+ * when asked, invokes the agent. The agent acts on devices through the `device_send` tool, which
+ * writes a command that devices pick up over MQTT or by polling the API.
+ */
+export class AgentCoreStack extends Stack {
+  public readonly application: AgentCoreApplication;
+
+  constructor(scope: Construct, id: string, props: AgentCoreStackProps) {
+    super(scope, id, props);
+    this.application = new AgentCoreApplication(this, 'Application', props.application);
+    const agent = this.application.runtime('agent');
+
+    // ---- Device plane -------------------------------------------------------------------------
+    const table = new dynamodb.Table(this, 'Events', {
+      partitionKey: { name: 'pk', type: dynamodb.AttributeType.STRING },
+      sortKey: { name: 'sk', type: dynamodb.AttributeType.STRING },
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      timeToLiveAttribute: 'ttl',
+      removalPolicy: RemovalPolicy.DESTROY, // hackathon stack: tear down cleanly
+    });
+
+    const bus = new events.EventBus(this, 'Bus', { eventBusName: `${TOPIC_PREFIX}-${this.stackName}` });
+
+    const deviceApi = new lambda.Function(this, 'DeviceApi', {
+      runtime: lambda.Runtime.PYTHON_3_13,
+      handler: 'handler.handler',
+      code: lambda.Code.fromAsset(path.join(repoRoot(), 'services', 'device_api')),
+      timeout: Duration.seconds(30),
+      memorySize: 512,
+      logGroup: new logs.LogGroup(this, 'DeviceApiLogs', {
+        retention: logs.RetentionDays.ONE_WEEK,
+        removalPolicy: RemovalPolicy.DESTROY,
+      }),
+      environment: {
+        TABLE_NAME: table.tableName,
+        BUS_NAME: bus.eventBusName,
+        AGENT_RUNTIME_ARN: agent.runtimeArn,
+        TOPIC_PREFIX,
+      },
+    });
+    table.grantReadWriteData(deviceApi);
+    bus.grantPutEventsTo(deviceApi);
+    agent.grantInvoke(deviceApi);
+
+    const httpApi = new apigw.HttpApi(this, 'HttpApi', {
+      corsPreflight: {
+        allowOrigins: ['*'],
+        allowMethods: [apigw.CorsHttpMethod.GET, apigw.CorsHttpMethod.POST],
+        allowHeaders: ['content-type'],
+      },
+    });
+    const integration = new integrations.HttpLambdaIntegration('DeviceApiIntegration', deviceApi);
+    for (const [route, method] of [
+      ['/events', apigw.HttpMethod.POST],
+      ['/events', apigw.HttpMethod.GET],
+      ['/commands', apigw.HttpMethod.GET],
+      ['/ask', apigw.HttpMethod.POST],
+    ] as const) {
+      httpApi.addRoutes({ path: route, methods: [method], integration });
+    }
+
+    // MQTT devices publish to hackkit/events/<deviceId>; the same Lambda ingests them.
+    const ruleRole = new iam.Role(this, 'IotRuleRole', { assumedBy: new iam.ServicePrincipal('iot.amazonaws.com') });
+    deviceApi.grantInvoke(ruleRole);
+    const rule = new iot.CfnTopicRule(this, 'DeviceEventsRule', {
+      topicRulePayload: {
+        sql: `SELECT *, topic(3) AS deviceId FROM '${TOPIC_PREFIX}/events/+'`,
+        awsIotSqlVersion: '2016-03-23',
+        actions: [{ lambda: { functionArn: deviceApi.functionArn } }],
+      },
+    });
+    deviceApi.addPermission('AllowIotRule', {
+      principal: new iam.ServicePrincipal('iot.amazonaws.com'),
+      sourceArn: rule.attrArn,
+    });
+
+    // ---- Agent permissions: read/write events, publish to the bus and to device command topics --
+    agent.grantReadWrite(table);
+    bus.grantPutEventsTo(agent);
+    agent.grant(['iot:Publish'], [`arn:${this.partition}:iot:${this.region}:${this.account}:topic/${TOPIC_PREFIX}/commands/*`]);
+    agent.grant(['iot:DescribeEndpoint'], ['*']);
+    agent.addEnvironmentVariable('TABLE_NAME', table.tableName);
+    agent.addEnvironmentVariable('BUS_NAME', bus.eventBusName);
+    agent.addEnvironmentVariable('TOPIC_PREFIX', TOPIC_PREFIX);
+
+    // ---- Live dashboard ---------------------------------------------------------------------------
+    const siteBucket = new s3.Bucket(this, 'DashboardBucket', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+    const distribution = new cloudfront.Distribution(this, 'Dashboard', {
+      defaultRootObject: 'index.html',
+      defaultBehavior: {
+        origin: origins.S3BucketOrigin.withOriginAccessControl(siteBucket),
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+      },
+    });
+    new s3deploy.BucketDeployment(this, 'DashboardDeploy', {
+      destinationBucket: siteBucket,
+      distribution,
+      sources: [
+        s3deploy.Source.asset(path.join(repoRoot(), 'web', 'dashboard')),
+        // The dashboard reads the API URL from config.json, so no URL is baked into the HTML.
+        s3deploy.Source.jsonData('config.json', { apiUrl: httpApi.apiEndpoint }),
+      ],
+    });
+
+    new CfnOutput(this, 'ApiUrl', { value: httpApi.apiEndpoint });
+    new CfnOutput(this, 'DashboardUrl', { value: `https://${distribution.distributionDomainName}` });
+    new CfnOutput(this, 'AgentRuntimeArn', { value: agent.runtimeArn });
+    new CfnOutput(this, 'EventBusName', { value: bus.eventBusName });
+  }
+}

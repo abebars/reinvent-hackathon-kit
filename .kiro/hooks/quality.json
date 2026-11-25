@@ -1,0 +1,28 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Lint Python on save",
+      "description": "Auto-fix lint issues in files the agent edits.",
+      "trigger": "PostFileSave",
+      "matcher": "\\.py$",
+      "action": { "type": "command", "command": "ruff check --fix --quiet . && ruff format --quiet ." },
+      "timeout": 60
+    },
+    {
+      "name": "Run tests after each spec task",
+      "description": "Every finished task must leave the suite green.",
+      "trigger": "PostTaskExecution",
+      "action": { "type": "command", "command": "make test" },
+      "timeout": 300
+    },
+    {
+      "name": "Secrets scan after writes",
+      "description": "Catch keys or certs the moment the agent writes them. The repo goes public.",
+      "trigger": "PostToolUse",
+      "matcher": "write",
+      "action": { "type": "command", "command": "./scripts/secrets_scan.sh --staged-and-worktree" },
+      "timeout": 60
+    }
+  ]
+}

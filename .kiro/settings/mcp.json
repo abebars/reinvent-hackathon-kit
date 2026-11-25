@@ -1,0 +1,36 @@
+{
+  "mcpServers": {
+    "aws": {
+      "command": "uvx",
+      "args": ["mcp-proxy-for-aws@1.6.3", "https://aws-mcp.us-east-1.api.aws/mcp", "--metadata", "AWS_REGION=${AWS_REGION}"],
+      "env": { "AWS_PROFILE": "${AWS_PROFILE}" },
+      "autoApprove": ["search_documentation", "read_documentation", "retrieve_skill"]
+    },
+    "agentcore": {
+      "command": "uvx",
+      "args": ["awslabs.amazon-bedrock-agentcore-mcp-server@latest"],
+      "env": {
+        "FASTMCP_LOG_LEVEL": "ERROR",
+        "AWS_PROFILE": "${AWS_PROFILE}",
+        "AWS_REGION": "${AWS_REGION}",
+        "AGENTCORE_ENABLE_TOOLS": "runtime,memory,gateway,policy,web_search"
+      }
+    },
+    "strands": {
+      "command": "uvx",
+      "args": ["strands-agents-mcp-server"],
+      "env": { "FASTMCP_LOG_LEVEL": "ERROR" },
+      "autoApprove": ["search_docs", "fetch_doc"]
+    },
+    "aws-iac": {
+      "command": "uvx",
+      "args": ["awslabs.aws-iac-mcp-server@latest"],
+      "env": { "FASTMCP_LOG_LEVEL": "ERROR", "AWS_PROFILE": "${AWS_PROFILE}" }
+    },
+    "drawio": {
+      "command": "npx",
+      "args": ["-y", "https://github.com/aws-samples/sample-drawio-mcp/releases/latest/download/drawio-mcp-server-latest.tgz", "--no-cache"],
+      "disabled": true
+    }
+  }
+}

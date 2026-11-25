@@ -1,0 +1,9 @@
+[project]
+name = "voice"
+version = "0.1.0"
+description = "Live speech-to-speech agent (Nova Sonic) sharing the text agent's tools"
+requires-python = ">=3.12"
+dependencies = [
+    "strands-agents[bidi,bidi-io] >= 1.62.0, < 2.0.0",
+    "boto3 >= 1.40",
+]
