@@ -5,8 +5,21 @@
       "name": "Remind the goal",
       "description": "Start every session with the prompt, the pitch and the one flow in view.",
       "trigger": "SessionStart",
-      "action": { "type": "command", "command": "sed -n '1,60p' .kiro/steering/product.md" },
+      "action": {
+        "type": "command",
+        "command": "sed -n '1,60p' .kiro/steering/product.md"
+      },
       "timeout": 10
+    },
+    {
+      "name": "Check the team is in sync",
+      "description": "At session start, fetch and say if this laptop is behind, so team memory and teammates' changes are current.",
+      "trigger": "SessionStart",
+      "action": {
+        "type": "command",
+        "command": "git fetch -q 2>/dev/null; b=$(git rev-list --count HEAD..@{u} 2>/dev/null || echo 0); if [ \"$b\" -gt 0 ]; then echo \"This laptop is $b commit(s) behind the team. Run: git pull --rebase\"; else echo 'In sync with the team.'; fi"
+      },
+      "timeout": 20
     },
     {
       "name": "Log what changed",
@@ -21,7 +34,10 @@
       "name": "Demo smoke test",
       "description": "Run by hand before rehearsals: hits the deployed API end to end.",
       "trigger": "Manual",
-      "action": { "type": "command", "command": "make smoke" },
+      "action": {
+        "type": "command",
+        "command": "make smoke"
+      },
       "timeout": 120
     }
   ]

@@ -1,0 +1,3 @@
+# Append-only team files: five people add lines at once, so git keeps both sides instead of conflicting.
+.kiro/steering/team-memory.md merge=union
+docs/changelog.md merge=union

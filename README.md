@@ -67,12 +67,14 @@ Open the `DashboardUrl` (from `agentcore status`) to watch it all happen. Show t
 
 | Kiro feature | What we ship |
 |---|---|
-| Steering `.kiro/steering/` | Always: `product.md` (the prompt, criteria, one flow), `tech.md`, `structure.md`. By file: `strands-agent.md`, `cdk.md`. Manual: `#device-alexa`, `#device-firetv`, `#device-iot`, `#device-unknown`. Auto: `pitch.md` |
-| Skills `.kiro/skills/` | `game-day-kickoff`, `deploy`, `add-agent-tool`, `add-device-adapter`, `update-architecture`, `submission-pack`, `secrets-check`, `demo-check`, `voice-on-agentcore` |
+| Steering `.kiro/steering/` | Always: `product.md` (the prompt, criteria, one flow), `tech.md`, `structure.md`, `team-memory.md` (shared lessons, see below). By file: `strands-agent.md`, `cdk.md`. Manual: `#device-alexa`, `#device-firetv`, `#device-iot`, `#device-unknown`. Auto: `pitch.md` |
+| Skills `.kiro/skills/` | `game-day-kickoff`, `deploy`, `add-agent-tool`, `add-device-adapter`, `update-architecture`, `submission-pack`, `secrets-check`, `demo-check`, `voice-on-agentcore`, `remember` |
 | Role agents `.kiro/agents/` | `agent-builder`, `device`, `infra`, `story`, each scoped to its folders with deny rules for force-push, stack deletion and reading secrets |
-| Hooks `.kiro/hooks/` | Lint on save, tests after each spec task, secrets scan after writes, goal reminder at session start, changelog on agent stop, manual demo smoke test |
+| Hooks `.kiro/hooks/` | Team sync check at session start, lint on save, tests after each spec task, secrets scan after writes, goal reminder at session start, changelog on agent stop, manual demo smoke test |
 | MCP `.kiro/settings/mcp.json` | AWS MCP Server, AgentCore, Strands docs, AWS IaC, draw.io (off) |
 | Specs `.kiro/specs/` | The spec this kit was built from, as an example |
+
+**Team memory:** Kiro's own memory is per laptop, so the team shares lessons through git instead. Say "remember ..." and the `remember` skill appends to `.kiro/steering/team-memory.md` and pushes, and every teammate's agent loads it after a pull. How the whole setup works for 5 people: `docs/kiro-team.md`.
 
 Third-party skills are installed per laptop with `make addons` and are never committed. Sources and licenses: `docs/KIRO_ADDONS.md`.
 
