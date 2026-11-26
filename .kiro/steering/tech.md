@@ -20,6 +20,7 @@ inclusion: always
 - Python: type hints, small functions, `ruff` clean. TypeScript: strict mode.
 - Least privilege: grant with the construct helpers (`agent.grantReadWrite(table)`, `bus.grantPutEventsTo(fn)`), never `*` actions.
 - NO SECRETS IN THE REPO. This repo goes public. Use environment variables, `.env.local` (gitignored), or Secrets Manager. Never paste keys into code, docs, tests or chat transcripts.
+- SCREENS ARE LIVESTREAMED. Never print environment variables, credentials, `.env*` files, certificates or the full AWS account id in a terminal or chat. Don't propose commands like `env`, `printenv`, `cat .env.local` or raw `aws sts get-caller-identity`. Use `make doctor` instead. See `docs/on-camera.md`.
 - Never run `cdk destroy`, delete stacks, or force-push without a human saying so.
 - AWS access from Kiro goes through MCP servers (Kiro CLI V3 has no built-in AWS tool).
 - Prefer the boring, working option. A demo that works beats a clever one that might.

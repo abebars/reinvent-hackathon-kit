@@ -2,7 +2,7 @@
 
 A starter kit for the AWS Road to re:Invent hackathon: a **Strands agent on Amazon Bedrock AgentCore** that can see and act through **any Amazon device**, set up so a team of strangers can build with **Kiro** from minute one.
 
-> Game day: open `.kiro/steering/product.md`, paste the prompt and the judging criteria, and run the `game-day-kickoff` skill.
+> Game day (4 hours, live on camera): run `make doctor`, open `.kiro/steering/product.md`, paste the prompt and the judging criteria, and run the `game-day-kickoff` skill. Then follow `docs/run-of-show.md`.
 
 ## What's in the box
 
@@ -15,21 +15,41 @@ A starter kit for the AWS Road to re:Invent hackathon: a **Strands agent on Amaz
 | Dashboard | `web/dashboard/` | Live timeline of everything devices and the agent do, served by CloudFront |
 | Kiro setup | `.kiro/` | Steering, skills, hooks, role agents and MCP servers (see below) |
 | Submission pack | `docs/`, `PRIOR_WORK.md`, `TEAM.md` | Architecture, demo script, pitch, submission text |
+| Game-day ops | `docs/run-of-show.md`, `docs/on-camera.md`, `make doctor` | The 4-hour time box, livestream safety, and a laptop preflight |
 
 See `docs/architecture.md` for the diagram and why each AWS service is there.
 
 ## Quick start
 
-Prereqs: Python 3.12+, Node 20+, [uv](https://docs.astral.sh/uv/), AWS CLI with a profile, AgentCore CLI (`npm i -g @aws/agentcore`), Kiro, and Bedrock model access for the agent model and Nova Sonic in your region.
+Build time on the day is **4 hours (12:00 to 4:00 pm PT)**, live on camera, on your own laptop with no external monitor. So everything slow happens the night before, and game day starts at "already deployed". Read `docs/on-camera.md` first.
+
+### Night before (each laptop, about 20 minutes, off camera)
+
+Prereqs: Python 3.12+, Node 20+, [uv](https://docs.astral.sh/uv/), AWS CLI v2, `jq`, AgentCore CLI (`npm i -g @aws/agentcore`), Kiro, `gitleaks`. Accounts: AWS (signed in with `aws sso login` or a named profile, with Bedrock model access), GitHub, and an **Amazon Developer account** (sign in once at developer.amazon.com and accept the developer agreement).
 
 ```bash
+git clone <repo> && cd reinvent-hackathon-kit
 cp .env.example .env.local        # set AWS_PROFILE and AWS_REGION
 make setup                        # Python deps, CDK deps, pre-commit hooks
+make doctor                       # all required checks green (masks your account id)
 make test                         # unit tests, no AWS calls
-agentcore deploy                  # deploys agent, memory, device plane and dashboard
-agentcore status                  # prints ApiUrl, DashboardUrl, AgentRuntimeArn
-make smoke API=<ApiUrl>           # end-to-end check
 ```
+
+One person (infra) deploys the team stack the night before, because the first deploy is the slow one:
+
+```bash
+make deploy                       # tests, synth, then agentcore deploy
+make smoke                        # end-to-end check against the deployed API
+git add agentcore/.cli/deployed-state.json && git commit -m "Record team stack" && git push
+```
+
+### Game day: building by 12:15
+
+```bash
+git pull && make doctor           # 1 min: everyone green
+```
+
+Then, in Kiro: open `.kiro/steering/product.md`, paste the prompt and the criteria, and run the `game-day-kickoff` skill. Follow `docs/run-of-show.md` for the rest of the 4 hours.
 
 Talk to it:
 
@@ -39,7 +59,7 @@ HACKKIT_API_URL=<ApiUrl> python -m devices.adapters.http_adapter --say "say hi o
 cd app/voice && uv run voice_agent.py                                                     # live voice
 ```
 
-Open the `DashboardUrl` to watch it all happen.
+Open the `DashboardUrl` (from `agentcore status`) to watch it all happen. Show the dashboard on stream, not the terminal.
 
 ## Kiro setup
 
@@ -65,7 +85,7 @@ Third-party skills are installed per laptop with `make addons` and are never com
 
 ## Safety
 
-This repo is meant to go public. `make secrets` (gitleaks) runs before commits and in CI. Device certificates live in `devices/iot/certs/` and are gitignored. The agent asks before any action that could hurt someone, cost money or contact a person.
+Screens are livestreamed all day, so follow `docs/on-camera.md`. This repo is meant to go public. `make secrets` (gitleaks) runs before commits and in CI. Device certificates live in `devices/iot/certs/` and are gitignored. The agent asks before any action that could hurt someone, cost money or contact a person.
 
 ## Pre-existing work
 

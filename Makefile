@@ -1,7 +1,10 @@
-.PHONY: setup test lint secrets smoke dev deploy synth addons
+.PHONY: doctor setup test lint secrets smoke dev deploy synth addons
 
 PY ?= python3
 API ?= $(shell jq -r '.. | .ApiUrl? // empty' agentcore/.cli/deployed-state.json 2>/dev/null | head -1)
+
+doctor: ## laptop preflight, safe on camera (masks account id)
+	./scripts/doctor.sh
 
 setup: ## install everything for local work
 	$(PY) -m pip install -q -e "app/agent" pytest ruff paho-mqtt

@@ -2,7 +2,7 @@
 
 ## Introduction
 
-A team assigned on the morning of the event must be able to build an agent that controls an unknown Amazon device, on AWS, within about five hours. The kit removes all setup work and leaves only the idea.
+A team assigned on the morning of the event must be able to build an agent that controls an unknown Amazon device, on AWS, within a 4-hour build window, live on camera. The kit removes all setup work and leaves only the idea.
 
 ## Requirements
 

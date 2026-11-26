@@ -4,7 +4,7 @@ inclusion: always
 
 # Product: what we are building today
 
-> GAME DAY: the story owner fills this file in at 9:30, before anyone writes feature code.
+> GAME DAY: the story owner fills this file in by 12:15, before anyone writes feature code. Build time is 12:00 to 4:00 pm PT; feature freeze at 2:30. See `docs/run-of-show.md`.
 > Run the `game-day-kickoff` skill to do it with the agent's help.
 
 ## The surprise prompt (paste verbatim)
