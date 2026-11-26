@@ -9,7 +9,7 @@ Every screen is livestreamed and recorded for the full 4 hours, and you won't ha
 - Your full AWS account ID. `make doctor` masks it. Don't run `aws sts get-caller-identity` raw.
 - Amazon Developer console pages that show client secrets, skill credentials, or Login with Amazon keys.
 - Device certificates or private keys in `devices/iot/certs/`.
-- Password managers, email, Slack, and personal notifications. Turn on Do Not Disturb before 12:00.
+- Password managers, email, Slack, and personal notifications. Turn on Do Not Disturb before 12:00, use the organizers' approved wallpaper, and close personal files and folders.
 - The device API URL in a slide or a big terminal font. The API is unauthenticated, so anyone watching could send it requests.
 
 ## Do this instead

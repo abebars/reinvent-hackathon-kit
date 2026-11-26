@@ -6,7 +6,7 @@ Before you touch a laptop, read `docs/on-camera.md`.
 
 | Time (PT) | Block | Who | Done when |
 |---|---|---|---|
-| Night before | Laptop prep, stack deployed | Everyone | `make doctor` is all green on every laptop, and `make smoke` passes against the team stack |
+| Sat, after the 5:30 Meet & Greet (teams are assigned there) | Laptop prep, stack deployed, roles picked | Everyone | `make doctor` is all green on every laptop, and `make smoke` passes against the team stack |
 | 12:00 to 12:15 | Kickoff | Story leads, everyone joins | Prompt and criteria are pasted into `product.md`, one idea is picked, roles are in `TEAM.md`, and the spec tasks exist |
 | 12:15 to 1:15 | Walking skeleton | Everyone, in their own folders | A judge-style input on the real device reaches the agent, and the agent visibly does something back. Ugly is fine |
 | 1:15 | Checkpoint 1 | Everyone, 5 min | The skeleton works. If not, drop to the simplest device path (HTTP adapter on a laptop) and keep going |

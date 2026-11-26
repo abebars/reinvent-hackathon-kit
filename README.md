@@ -23,7 +23,9 @@ See `docs/architecture.md` for the diagram and why each AWS service is there.
 
 Build time on the day is **4 hours (12:00 to 4:00 pm PT)**, live on camera, on your own laptop with no external monitor. So everything slow happens the night before, and game day starts at "already deployed". Read `docs/on-camera.md` first.
 
-### Night before (each laptop, about 20 minutes, off camera)
+### Saturday night (each laptop, about 20 minutes, off camera)
+
+Teams are assigned at Saturday's Meet & Greet. Do this the same evening.
 
 Prereqs: Python 3.12+, Node 20+, [uv](https://docs.astral.sh/uv/), AWS CLI v2, `jq`, AgentCore CLI (`npm i -g @aws/agentcore`), Kiro, `gitleaks`. Accounts: AWS (signed in with `aws sso login` or a named profile, with Bedrock model access), GitHub, and an **Amazon Developer account** (sign in once at developer.amazon.com and accept the developer agreement).
 
