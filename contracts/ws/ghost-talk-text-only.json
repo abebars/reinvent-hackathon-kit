@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "5da672939f4e48ab",
+  "seq": 12,
+  "ts": 1796000001100,
+  "deviceId": "firetv-1",
+  "action": "ghost",
+  "params": {
+    "state": "talk",
+    "ghostId": "example-ghost",
+    "name": "Example Ghost",
+    "imageUrl": "/ghosts/example-ghost.png",
+    "emotion": "smug",
+    "text": "Savings Plans for ghosts. Commit to a year of haunting, and save on screaming.",
+    "voice": { "voiceId": "Amy", "locale": "en-GB", "rate": 0.95, "pitch": 1.1 }
+  }
+}

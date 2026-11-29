@@ -92,6 +92,10 @@ BAD = [
     (_with(_sample("theme"), params={}), "background or accent", True),
     (_with(_sample("ghost-talk"), **{"params.text": " ".join(["word"] * (MAX_WORDS + 1))}), "words or fewer", False),
     (_with(_sample("ghost-talk"), **{"params.emotion": "furious"}), "emotion list", False),
+    (_with(_sample("ghost-talk"), **{"params.voice": "Amy"}), "voice must be an object", True),
+    (_with(_sample("ghost-talk"), **{"params.voice": {"rate": 5}}), "voice.rate", True),
+    (_with(_sample("ghost-talk"), **{"params.voice": {"pitch": True}}), "voice.pitch", True),
+    (_with(_sample("ghost-talk"), **{"params.voice": {"locale": "english"}}), "voice.locale", True),
 ]
 
 
