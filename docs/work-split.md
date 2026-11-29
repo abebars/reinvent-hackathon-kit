@@ -1,21 +1,72 @@
 # Ghost Channels: work split (5 pieces)
 
-Five people, five Claudes, one flow. Read `docs/ideas/ghost-channels.md` for the idea and `docs/architecture-ghost-channels.md` (PR #10) for the diagram. This file says who builds what, the handoffs between pieces, and what "done" means.
+Five people, five Claudes, one flow. Read `docs/ideas/ghost-channels.md` for the idea and `docs/architecture-ghost-channels.md` for the diagram. This file says who builds what, the handoffs between pieces, and what "done" means.
 
 **Clock (PT):** Bee go/no-go **1:15**. Checkpoint **2:15**: wake phrase to ghost card on the TV, end to end. Feature freeze **3:15**. Then rehearse, record a backup video, submit.
 
-## Rules for working in parallel
+## How the repo works with five people at once
 
-- **Own your files.** Only edit the files listed under your piece. If you need a change in someone else's file, ask them.
-- **Small commits, `make test` green before every commit,** as in `AGENTS.md`. Never commit secrets, `.env*`, account ids or Bee transcripts.
-- **Only the infra owner (piece 2) runs `make deploy`,** after `git pull`. Everyone else tests locally and pushes.
-- **Agree the contracts below in the first 15 minutes,** then build against them. Change a contract only by telling everyone.
+The repo has no branch protection and everyone can push, so these rules are what keep five Claudes from overwriting each other. Paste this section into every Claude along with its piece.
+
+### 1. Each piece owns separate files
+
+Never edit a file outside your piece. If you need a change there, ask the owner.
+
+| Piece | Owns (edit freely) |
+|---|---|
+| 1 Bee and input | `docs/bee-streaming.md`, `web/dashboard/ask.html`, `scripts/bee-stream.sh`, `TEAM.md`, `docs/demo-script.md`, `docs/pitch.md`, `docs/submission.md`, `PRIOR_WORK.md`, `.kiro/steering/product.md` |
+| 2 Backend and infra | `services/device_api/`, `agentcore/` (including `agentcore/cdk/lib/cdk-stack.ts` and its lockfile), `contracts/` |
+| 3 Agent | `app/agent/` (new files `ghosts.py`, `tools/ghost.py`, `tools/polly.py`, and the one line in `tools/__init__.py`), `app/voice/` |
+| 4 TV harness | `devices/vega/app/src/hackkit.ts`, `App.tsx`, `config.ts`, `src/__tests__/hackkit.test.ts`, `web/dashboard/tv.html` |
+| 5 Ghost look and sound | New files only: `devices/vega/app/src/Ghost.tsx`, `src/audio.ts`, `web/dashboard/ghosts/` (art), `web/dashboard/ghost.js` |
+
+**Shared files with a single owner.** These are the likely conflicts, so only the named person edits them:
+
+- `app/agent/tools/__init__.py` (the tool list): piece 3.
+- `services/device_api/handler.py`: piece 2. Piece 1 asks for any change to the Bee handling.
+- `web/dashboard/tv.html`: piece 4. Piece 5 gives piece 4 the one `<script src="ghost.js">` line to add.
+- `.kiro/steering/team-memory.md`: append only. Run `git pull --rebase` right before you add to it.
+- `README.md`, `Makefile`, `.github/`, `ruff.toml`: nobody, unless the team agrees first.
+
+### 2. Branches and merging
+
+- **One short-lived branch per piece,** named `p1-bee`, `p2-backend`, `p3-agent`, `p4-tv`, `p5-ghosts`. Create it from the latest `main`.
+- **Merge to `main` every 30 to 45 minutes,** in small pieces, through a pull request. Merge when CI is green. The repo allows any merge method, so use the merge button's default.
+- **Before you push:** `git pull --rebase origin main`, then `make test` and `make lint`. CI runs `ruff` and the tests on every push, so a push that fails them shows red for everyone.
+- **Never force-push `main`,** never rewrite a branch someone else uses, never commit straight to `main` except for your own docs.
+- **Keep the build green.** If `main` goes red, whoever broke it fixes it first, before new work.
+
+### 3. Contracts are files, not chat
+
+The handoffs are in `contracts/`: one sample JSON for each event and command. Piece 2 owns that folder. Each piece builds against the samples and writes its tests from them (the agent tests check the commands it emits match, the TV tests feed the commands in). If a contract has to change, the owner of the change edits the sample in a small PR and tells everyone, and the tests then show who needs to follow.
+
+### 4. Local-only files
+
+Two files exist only on your laptop and must never be committed. Hide them from `git status`:
+
+```bash
+printf '.kiro/steering/amazon_devices_get_started.md\ndevices/vega/app/package-lock.json\n.env.local\n' >> .git/info/exclude
+```
+
+`.env.local` is already ignored. The other two are from the Amazon tooling and the Vega install.
+
+### 5. Deploying and secrets
+
+- **Only the infra owner (piece 2) runs `make deploy`,** after `git pull`. A deploy from a laptop missing someone's work rolls that work back. Everyone else tests locally with `agentcore dev` and pushes.
+- Piece 2 commits `agentcore/.cli/deployed-state.json` after the first deploy, so everyone else can run `make vega-config`.
+- Never commit secrets, `.env*`, account ids or Bee transcripts. `make secrets` runs gitleaks.
+
+### 6. Each Claude's first message
+
+Give your Claude the section above, your piece's section below, and one line: "Only edit files owned by my piece. Check `contracts/` before changing any message shape. Commit small and run `make test` first."
 
 ## The contracts
 
 The kit already has most of these. Items marked **new** need agreeing.
 
-**1 to 2: Bee event into the API (exists, PR #10).** `POST /events` with the Bee payload, stored as `bee.utterance` from `bee-1`. The Lambda wakes the agent only when the line contains the wake phrase (`spirits`, env `WAKE_PHRASE`). The fallback page posts `{"deviceId":"bee-1","kind":"bee.utterance","data":{"text":"..."},"askAgent":true,"prompt":"..."}`.
+Sample payloads for every contract are in `contracts/`.
+
+**1 to 2: Bee event into the API (exists on `main`).** `POST /events` with the Bee payload, stored as `bee.utterance` from `bee-1`. The Lambda wakes the agent only when the line contains the wake phrase (`spirits`, env `WAKE_PHRASE`). The fallback page posts `{"deviceId":"bee-1","kind":"bee.utterance","data":{"text":"..."},"askAgent":true,"prompt":"..."}`.
 
 **2 to 3: the agent call (exists).** `ask_agent(prompt, actor_id, session_id)` in `services/device_api/handler.py`. Use a stable session id for the whole demo so Memory keeps the ghosts' grudges.
 
@@ -59,10 +110,10 @@ Anything the TV does not know shows as plain text, so a missing verb is visible,
 
 **Goal:** a posted line reaches the agent, and the agent's commands reach the TV, on a deployed stack.
 
-**You own:** `services/device_api/`, `agentcore/`, and the AgentCore Gateway and Policy setup.
+**You own:** `services/device_api/`, `agentcore/`, the AgentCore Gateway and Policy setup, and `contracts/` (the sample payloads everyone tests against).
 
 **Do:**
-1. **Review and merge PR #10 early,** since pieces 1 and 3 depend on the wake-phrase handler.
+1. The Bee wake-phrase handler is already on `main` (PR #10). Check it works against the deployed stack.
 2. Deploy the team stack once and push `agentcore/.cli/deployed-state.json` so everyone can run `make vega-config`.
 3. Permissions for the agent role: Polly, and an S3 bucket for audio with presigned URLs.
 4. Gateway with `possess_remote` and `consent` tools, and a Cedar policy that denies `possess_remote` until consent is true.

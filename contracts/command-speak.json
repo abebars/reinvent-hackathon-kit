@@ -1,0 +1,10 @@
+{
+  "id": "cmd-example-2",
+  "deviceId": "firetv-1",
+  "action": "speak",
+  "params": {
+    "ghostId": "gossip",
+    "audioUrl": "https://example.invalid/audio/gossip-001.mp3"
+  },
+  "ts": 1796000000100
+}

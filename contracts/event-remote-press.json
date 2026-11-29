@@ -1,0 +1,5 @@
+{
+  "deviceId": "firetv-1",
+  "kind": "remote.press",
+  "data": { "key": "select" }
+}

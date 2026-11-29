@@ -1,0 +1,10 @@
+{
+  "type": "new-utterance",
+  "data": {
+    "utterance": {
+      "text": "Spirits, who's haunting this room?",
+      "speaker": "speaker_1"
+    },
+    "conversation_uuid": "example-conversation"
+  }
+}
