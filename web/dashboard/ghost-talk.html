@@ -167,8 +167,12 @@
         mouth.forEach(clearTimeout); frame(id, rest[id]);
         setTimeout(() => { el.classList.remove('talking', 'word'); stage.classList.remove('speaking'); done(); }, alive(r) ? 600 : 0); };
       const fallback = () => { timer = setInterval(() => { if (!alive(r)) return finish(); typeNext(); if (i >= words.length) finish(); }, 230); };
+      // Safety net: Chrome sometimes never fires onend, which would freeze the scene before
+      // Lagatha enters. Move on after roughly how long the line should take.
+      setTimeout(() => { if (!ended) { speechSynthesis?.cancel?.(); finish(); } }, 2500 + words.length * 450);
       if ('speechSynthesis' in window) {
         const u = Object.assign(new SpeechSynthesisUtterance(text), VOICE[id]);
+        window.__utterance = u;                                  // keep a reference so Chrome can't drop it mid-line
         u.onboundary = e => { if (e.name === 'word') typeNext(); };
         u.onend = finish; u.onerror = finish;
         speechSynthesis.cancel(); speechSynthesis.speak(u);
