@@ -113,3 +113,8 @@ test('a message older than two minutes is stale, a fresh one is not', () => {
   assert.equal(isStale({ ts: 1_000_000 }, 1_000_000 + 121_000), true);
   assert.equal(isStale({ ts: 1_000_000 }, 1_000_000 + 10_000, 5_000), true);
 });
+
+test('a real-length S3 presigned audioUrl is accepted (session token makes it ~1300 chars)', () => {
+  const url = 'https://bucket.s3.amazonaws.com/audio/x.mp3?X-Amz-Security-Token=' + 'A'.repeat(1300);
+  assert.equal(parseMessage(withParams({ audioUrl: url })).ok, true);
+});

@@ -159,3 +159,10 @@ test('a key press is reported as remote.press and never asks the agent anything'
   assert.deepEqual(body, { deviceId: 'firetv-1', kind: 'remote.press', data: { key: 'select' } });
   assert.equal('askAgent' in body, false);
 });
+
+test('browser protocol.js accepts a real-length S3 presigned audioUrl, like protocol.ts', () => {
+  const m = sample('ghost-talk.json');
+  m.params.audioUrl = 'https://bucket.s3.amazonaws.com/audio/x.mp3?X-Amz-Security-Token=' + 'A'.repeat(1300);
+  assert.equal(P.parseMessage(m).ok, true);
+  assert.equal(parseTs(m).ok, true);
+});

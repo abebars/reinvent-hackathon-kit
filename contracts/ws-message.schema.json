@@ -34,7 +34,7 @@
         "name": { "type": "string", "minLength": 1, "maxLength": 60 },
         "imageUrl": { "$ref": "#/$defs/assetUrl" },
         "text": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "audioUrl": { "type": "string", "pattern": "^https?://", "maxLength": 1000 },
+        "audioUrl": { "type": "string", "pattern": "^https?://", "maxLength": 3000 },
         "asks": { "type": "boolean" },
         "listenMs": { "type": "integer", "minimum": 5000, "maximum": 120000 },
         "durationMs": { "type": "integer", "minimum": 1000, "maximum": 30000 },

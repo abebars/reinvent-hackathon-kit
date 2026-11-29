@@ -120,3 +120,10 @@ def test_talk_and_appear_need_their_fields():
 
 def test_non_objects_are_rejected():
     assert validate("hello") == ["message must be a JSON object"]
+
+
+def test_a_real_length_presigned_audio_url_is_valid():
+    # Polly MP3s are S3 presigned URLs signed with the runtime role: the session token makes them ~1300 chars.
+    msg = _sample("ghost-talk")
+    msg["params"]["audioUrl"] = "https://bucket.s3.amazonaws.com/audio/x.mp3?X-Amz-Security-Token=" + "A" * 1300
+    assert validate(msg) == []
