@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { ACTIONS, Deduper, compareMessages, listenMs, parseMessage, policyHoldMs, resolveAsset, talkHoldMs } from '../protocol.ts';
+import { ACTIONS, Deduper, compareMessages, isStale, listenMs, parseMessage, policyHoldMs, resolveAsset, talkHoldMs } from '../protocol.ts';
 
 // The same samples the Python side is tested against.
 const samplesDir = fileURLToPath(new URL('../../../../../contracts/ws/', import.meta.url));
@@ -106,4 +106,10 @@ test('defaults for listening and policy cards', () => {
 test('asset paths resolve against the base, and absolute URLs pass through', () => {
   assert.equal(resolveAsset('/ghosts/x.png', 'https://cdn.example.com/'), 'https://cdn.example.com/ghosts/x.png');
   assert.equal(resolveAsset('https://other.example.com/x.png', 'https://cdn.example.com'), 'https://other.example.com/x.png');
+});
+
+test('a message older than two minutes is stale, a fresh one is not', () => {
+  assert.equal(isStale({ ts: 1_000_000 }, 1_000_000 + 119_000), false);
+  assert.equal(isStale({ ts: 1_000_000 }, 1_000_000 + 121_000), true);
+  assert.equal(isStale({ ts: 1_000_000 }, 1_000_000 + 10_000, 5_000), true);
 });

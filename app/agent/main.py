@@ -1,16 +1,22 @@
+import asyncio
 from functools import lru_cache
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
+from director import plan_turn
 from memory.session import get_memory_session_manager
 from model.load import load_model
 from parse import parse_payload
 from prompts import system_prompt
+from stage import get_stage
 from strands import Agent
 from strands.agent.conversation_manager.null_conversation_manager import NullConversationManager
-from tools import ALL_TOOLS
+from tools import GHOST_TOOLS
 
-# Tools the agent can call. Add new ones in tools/ (or run the `add-agent-tool` Kiro skill).
-tools = list(ALL_TOOLS)
+# The Ghost Channels agent acts only through the ghost tools (see tools/ghost.py and docs/agent-skeleton.md).
+tools = list(GHOST_TOOLS)
+
+
+_turn_locks: dict[str, asyncio.Lock] = {}
 
 
 def _make_conversation_manager():
@@ -31,6 +37,16 @@ def _get_agent(session_id: str, actor_id: str) -> Agent:
     )
 
 
+def _text_event(text: str) -> dict:
+    """The same event shape the model stream produces, so the handler can read the reply."""
+    return {"event": {"contentBlockDelta": {"delta": {"text": text}}}}
+
+
+def _turn_lock(session_id: str) -> asyncio.Lock:
+    """The handler starts the agent for each Bee line on its own, so two lines can arrive together. Take turns."""
+    return _turn_locks.setdefault(session_id, asyncio.Lock())
+
+
 def create_app():
     app = BedrockAgentCoreApp()
     log = app.logger
@@ -42,16 +58,26 @@ def create_app():
         session_id = getattr(context, "session_id", None) or "default-session"
         prompt, actor_id = parse_payload(payload)
 
-        log.info(f"Invoking with session_id={session_id} and actor_id={actor_id}")
-        agent = _get_agent(session_id, actor_id)
+        async with _turn_lock(session_id):
+            agent_input = prompt
+            if isinstance(prompt, str):  # a plain line from the Bee or the fallback page: work out the scene
+                turn = plan_turn(payload, prompt, actor_id, get_stage())
+                log.info(f"scene={turn.scene} awaiting_reply={turn.awaiting} fast={turn.fast_reply is not None}")
+                if turn.fast_reply is not None:  # the ghosts were summoned without calling the model
+                    yield _text_event(turn.fast_reply)
+                    return
+                agent_input = turn.prompt
 
-        async for event in agent.stream_async(prompt):
-            if not isinstance(event, dict) or "event" not in event:
-                continue
-            cbs = event["event"].get("contentBlockStart")
-            if cbs is not None and not cbs.get("start"):
-                continue
-            yield event
+            log.info(f"Invoking with session_id={session_id} and actor_id={actor_id}")
+            agent = _get_agent(session_id, actor_id)
+
+            async for event in agent.stream_async(agent_input):
+                if not isinstance(event, dict) or "event" not in event:
+                    continue
+                cbs = event["event"].get("contentBlockStart")
+                if cbs is not None and not cbs.get("start"):
+                    continue
+                yield event
 
     return app
 

@@ -166,6 +166,13 @@ def appear_commands(commands: list[dict]) -> list[dict]:
     return [c for c in commands if c["action"] == "ghost" and c["params"].get("state") == "appear"]
 
 
+def question_is_last(commands: list[dict]) -> bool:
+    """If any ghost asks a question, the NEWEST ghost line must be a question: that is the only time the device API
+    handler listens for the answer without a wake word."""
+    talks = talk_commands(commands)
+    return not any_asks(commands) or bool(talks[-1]["params"].get("asks"))
+
+
 def any_asks(commands: list[dict]) -> bool:
     return any(c["params"].get("asks") for c in talk_commands(commands))
 
@@ -240,6 +247,12 @@ def evaluate(scene: str, commands: list[dict], ctx: dict) -> list[tuple[str, str
             if known and command["params"].get("ghostId") not in known:
                 results.append(("FAIL", "the answering ghost was never summoned"))
         results.append(("PASS" if any_asks(commands) else "WARN", "the ghost asked a question back"))
+        results.append(
+            (
+                "PASS" if question_is_last(commands) else "FAIL",
+                "a question is the last ghost line, so the answer wakes the agent",
+            )
+        )
         said = " ".join(str(c["params"].get("text", "")) for c in talks).lower()
         has_aws = any(term in said for term in AWS_TERMS)
         results.append(("PASS" if has_aws else "WARN", "an AWS joke worked in (the ghosts know they are at re:Invent)"))
@@ -250,6 +263,12 @@ def evaluate(scene: str, commands: list[dict], ctx: dict) -> list[tuple[str, str
         order = [c["params"].get("ghostId") for c in talks]
         repeats = any(a == b for a, b in zip(order, order[1:], strict=False))
         results.append(("WARN" if repeats else "PASS", f"ghosts took turns: {' then '.join(map(str, order))}"))
+        results.append(
+            (
+                "PASS" if question_is_last(commands) else "FAIL",
+                "a question is the last ghost line, so the answer wakes the agent",
+            )
+        )
     elif scene == "decline":
         results.append(("PASS" if 1 <= len(talks) <= 2 else "FAIL", f"{len(talks)} ghost lines (expected 1 or 2)"))
         for command in talks:
@@ -279,7 +298,7 @@ def run_scene(api: str, scene: dict, ctx: dict, args: argparse.Namespace) -> tup
     except (urllib.error.URLError, TimeoutError, ValueError) as err:
         return [("FAIL", f"posting the line failed: {err} (the API call may have hit the 30 s limit)")], []
     results: list[tuple[str, str]] = []
-    if response.get("reply") is None:
+    if response.get("reply") is None and not response.get("queued"):
         if name in REPLY_SCENES and not ctx["awaiting"]:
             return [("WARN", "no ghost question was open, so this line correctly did not reach the agent")], []
         if name in REPLY_SCENES:
@@ -494,7 +513,7 @@ def make_fake_api(ghosts: list[dict], wake: str, broken: bool) -> HTTPServer:
                 state["awaiting"] = True
                 if broken:  # a broken agent lets a second ghost answer the same question
                     say(ghosts[1], "I disagree entirely.", "indignant")
-            self._send({"ok": True, "reply": "done"})
+            self._send({"ok": True, "reply": None, "queued": True})  # like the real handler: the agent runs async
 
         def do_GET(self) -> None:
             since = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("since", ["0"])[0].zfill(13)
