@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost Channels</title>
+<!--
+  The fully simulated séance (docs/seance-cues.md). It renders the whole show itself from seance-cues.js and moves to
+  the next scene when it HEARS the next scene's cue word. It never polls /commands, so the live agent can't fight it.
+
+  Ears (any or all):
+    ?api=<ApiUrl>   reads Bee lines from GET /events (kind bee.utterance), including `make bee-say LINE="..."`.
+    ?mic=1          the laptop's microphone (Chrome speech recognition). Use when the page runs on the laptop.
+    T               type a line (rehearsal).
+  Hands (always work): Enter / → / PageDown / fast-forward = next scene. ← / PageUp / rewind / Backspace = back.
+    R = replay this scene, 0 = start over, H = show the cue strip.  During possession the arrows fight the cursor.
+  Fallback: open this page on the Fire TV in Silk, or on the laptop with ?mic=1.
+-->
+<style>
+  :root { --bg:#05070D; --accent:#7CFFB2; }
+  * { box-sizing: border-box; }
+  html, body { height:100%; margin:0; overflow:hidden; }
+  body { background:var(--bg); color:#fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; transition: background .6s; }
+  #stage { position:absolute; inset:5vh 5vw; display:flex; flex-direction:column; }
+  header { display:flex; justify-content:space-between; align-items:center; font-size:3vh; color:var(--accent); letter-spacing:.2em; text-transform:uppercase; }
+  #ghosts { flex:1; display:grid; grid-template-columns:repeat(3, 1fr); gap:3vw; align-items:end; min-height:0; }
+  .ghost { display:flex; flex-direction:column; align-items:center; opacity:0; transform:translateY(6vh) scale(.9); transition: opacity .8s, transform .8s, filter .4s; }
+  .ghost.on { opacity:.55; transform:none; }
+  .ghost.talking { opacity:1; filter: drop-shadow(0 0 3vh var(--accent)); }
+  .ghost.talking .art { animation: bob .45s ease-in-out infinite alternate; }
+  .ghost.on:not(.talking) .art { animation: float 4s ease-in-out infinite alternate; }
+  .art { height:38vh; display:flex; align-items:flex-end; justify-content:center; }
+  .art img { max-height:38vh; max-width:26vw; }
+  .art .emoji { font-size:28vh; line-height:1; }
+  .name { font-size:3.6vh; font-weight:700; margin-top:1.5vh; color:var(--accent); }
+  .ear { font-size:2.8vh; color:#FFE08A; height:4vh; visibility:hidden; }
+  .ghost.asks .ear { visibility:visible; animation: pulse 1s infinite; }
+  #bubble { min-height:16vh; margin-top:3vh; font-size:5vh; line-height:1.25; font-weight:600; text-align:center; padding:0 4vw; }
+  #bubble b { color:var(--accent); }
+  #card { position:absolute; inset:0; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,.72); }
+  #card.show { display:flex; }
+  #card .box { min-width:60vw; padding:5vh 4vw; border-radius:3vh; border:.8vh solid; background:#0B0F1A; text-align:center; }
+  #card .who { font-size:3vh; letter-spacing:.2em; color:#C8CCD8; }
+  #card .verdict { font-size:14vh; font-weight:900; margin:1vh 0; }
+  #card .detail { font-size:3.2vh; color:#E6E8EF; }
+  #card.DENY .box { border-color:#FF4D5E; } #card.DENY .verdict { color:#FF4D5E; }
+  #card.ALLOW .box { border-color:#3DDC84; } #card.ALLOW .verdict { color:#3DDC84; }
+  #card.ARCH .box { border-color:var(--accent); text-align:left; }
+  #card.ARCH .verdict { font-size:7vh; color:var(--accent); }
+  #card ol { font-size:3.6vh; line-height:1.5; margin:2vh 0; }
+  #cursor { position:absolute; width:6vh; height:6vh; display:none; font-size:6vh; line-height:1; filter: drop-shadow(0 0 2vh #FF4D5E); transition: left .25s, top .25s; z-index:5; }
+  #cursor::after { content:'👉'; }
+  #hud { position:absolute; left:5vw; bottom:1.5vh; font-size:2.4vh; color:#8A90A2; display:none; }
+  #hud.show { display:block; }
+  #type { position:absolute; left:5vw; right:5vw; bottom:6vh; font-size:3vh; padding:1vh; display:none; }
+  #start { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:5vh; color:var(--accent); background:var(--bg); z-index:10; text-align:center; }
+  #start small { font-size:2.6vh; color:#8A90A2; margin-top:2vh; }
+  body.flicker { animation: flicker .12s steps(2) infinite; }
+  @keyframes flicker { 0% { filter:brightness(1); } 50% { filter:brightness(.15) contrast(2); } 100% { filter:brightness(1.6); } }
+  @keyframes bob { from { transform:translateY(0) rotate(-2deg); } to { transform:translateY(-2.5vh) rotate(2deg); } }
+  @keyframes float { from { transform:translateY(0); } to { transform:translateY(-1.5vh); } }
+  @keyframes pulse { 50% { opacity:.3; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <header><span>👻 Ghost Channels</span><span id="chan">CH 13</span></header>
+  <div id="ghosts"></div>
+  <div id="bubble"></div>
+</div>
+<div id="card"><div class="box"><div class="who"></div><div class="verdict"></div><div class="detail"></div></div></div>
+<div id="cursor"></div>
+<div id="hud"></div>
+<input id="type" placeholder="Type a line and press Enter (Esc to close)">
+<div id="start">Press OK to open the channel<small>(this unlocks the ghosts' voices)</small></div>
+<script src="protocol.js"></script>
+<script src="seance-cues.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var C = window.SeanceCues, P = window.GhostProtocol;
+  var params = new URLSearchParams(location.search);
+  var assetBase = location.href.replace(/[^/]*([?#].*)?$/, '').replace(/\/+$/, '');
+  var started = false, run = 0, cursorOn = false, cursorTimer = null, cursor = { x: 50, y: 50 };
+
+  // ---- the stage ----------------------------------------------------------------------------------
+  var slots = {};
+  Object.keys(C.GHOSTS).forEach(function (id) {
+    var el = document.createElement('div');
+    el.className = 'ghost';
+    el.innerHTML = '<div class="ear">👂 listening…</div><div class="art"></div><div class="name"></div>';
+    el.querySelector('.name').textContent = C.GHOSTS[id].name;
+    $('ghosts').appendChild(el);
+    slots[id] = el;
+  });
+  function setArt(id, url) {
+    var art = slots[id].querySelector('.art');
+    var img = new Image();
+    img.alt = C.GHOSTS[id].name;
+    img.onload = function () { art.replaceChildren(img); };
+    img.onerror = function () { if (!art.firstChild) art.innerHTML = '<div class="emoji">👻</div>'; };
+    img.src = P.resolveAsset(url, assetBase);
+    if (!art.firstChild) art.innerHTML = '<div class="emoji">👻</div>';
+  }
+  function quiet() { Object.keys(slots).forEach(function (id) { slots[id].classList.remove('talking'); }); }
+  function resetStage() {
+    Object.keys(slots).forEach(function (id) { slots[id].className = 'ghost'; });
+    $('bubble').textContent = ''; hideCard(); stopCursor(); document.body.classList.remove('flicker');
+  }
+  function hideCard() { $('card').className = ''; }
+
+  // ---- voices: a pre-made MP3 at voices/<scene>-<n>.mp3 if there is one, else the browser's speech ---
+  var voices = [];
+  function loadVoices() { try { voices = speechSynthesis.getVoices(); } catch (_) {} }
+  if (window.speechSynthesis) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+  function speak(p, mp3, token) {
+    return new Promise(function (done) {
+      var fallbackMs = P.talkHoldMs(p) + 800, finished = false;
+      var finish = function () { if (!finished) { finished = true; done(); } };
+      setTimeout(finish, fallbackMs + 4000);
+      var tts = function () {
+        if (!window.speechSynthesis || params.get('voice') === '0') { setTimeout(finish, fallbackMs); return; }
+        var u = new SpeechSynthesisUtterance(p.text);
+        var v = p.voice || {};
+        u.lang = v.locale || 'en-US'; u.rate = v.rate || 1; u.pitch = v.pitch || 1;
+        var match = voices.filter(function (x) { return x.lang === u.lang; });
+        if (match.length) u.voice = match[{ 'boo-launch': 0, lagatha: 0, ghary: 1 }[p.ghostId] % match.length];
+        u.onend = finish; u.onerror = function () { setTimeout(finish, fallbackMs); };
+        speechSynthesis.speak(u);
+      };
+      if (!mp3) return tts();
+      var a = new Audio(mp3);
+      a.onended = finish;
+      a.onerror = function () { if (token === run) tts(); else finish(); };
+      a.play().catch(function () { if (token === run) tts(); else finish(); });
+    });
+  }
+
+  // ---- one step of a scene --------------------------------------------------------------------------
+  var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+  async function play(step, scene, n, token) {
+    var p = step.params || {};
+    switch (step.action) {
+      case 'wait': return sleep(p.ms);
+      case 'theme':
+        if (p.background) document.documentElement.style.setProperty('--bg', p.background);
+        if (p.accent) document.documentElement.style.setProperty('--accent', p.accent);
+        return;
+      case 'flicker':
+        document.body.classList.add('flicker');
+        await sleep(p.durationMs);
+        document.body.classList.remove('flicker');
+        return;
+      case 'policy': {
+        quiet();
+        $('card').className = 'show ' + p.decision;
+        $('card').querySelector('.who').textContent = 'AgentCore Policy · ' + p.tool + '(' + (p.ghostId || '') + ')';
+        $('card').querySelector('.verdict').textContent = p.decision === 'DENY' ? 'DENIED' : 'ALLOWED';
+        $('card').querySelector('.detail').textContent = p.rule;
+        await sleep(P.policyHoldMs(p));
+        if (token === run) hideCard();
+        return;
+      }
+      case 'nudge_cursor': return startCursor(p.durationMs);
+      case 'card': {
+        quiet();
+        $('card').className = 'show ARCH';
+        $('card').querySelector('.who').textContent = 'How the haunting works';
+        $('card').querySelector('.verdict').textContent = p.title;
+        var d = $('card').querySelector('.detail');
+        var ol = document.createElement('ol');
+        p.items.forEach(function (t) { ol.appendChild(Object.assign(document.createElement('li'), { textContent: t })); });
+        var line = Object.assign(document.createElement('div'), { textContent: p.text });
+        d.replaceChildren(ol, line);
+        return sleep(2500);
+      }
+      case 'ghost': {
+        var el = slots[p.ghostId];
+        if (!el) return;
+        if (p.imageUrl) setArt(p.ghostId, p.imageUrl);
+        if (p.state === 'leave') { el.className = 'ghost'; return; }
+        el.classList.add('on');
+        if (p.state !== 'talk') return;
+        Object.keys(slots).forEach(function (id) { slots[id].classList.remove('asks'); });
+        quiet(); el.classList.add('talking');
+        $('bubble').replaceChildren(Object.assign(document.createElement('b'), { textContent: p.name + ': ' }), document.createTextNode(p.text));
+        await speak(p, p.audioUrl || (params.get('mp3') === '1' ? 'voices/' + scene.id + '-' + n + '.mp3' : ''), token);
+        if (token !== run) return;
+        el.classList.remove('talking');
+        if (p.asks) el.classList.add('asks');
+        return sleep(350);
+      }
+    }
+  }
+
+  async function playScene(scene, i, how) {
+    var token = ++run;
+    try { speechSynthesis.cancel(); } catch (_) {}
+    hideCard(); stopCursor(); quiet(); document.body.classList.remove('flicker');
+    if (how === 'back' || how === 'reset' || how === 'replay') resetStage();
+    replayTo(i);  // a skipped scene still leaves the stage as it should be (who is on screen, the colours)
+    for (var n = 0; n < scene.steps.length; n++) {
+      if (token !== run) return;
+      await play(scene.steps[n], scene, n, token);
+    }
+    hud();
+  }
+  // Going back: rebuild the stage as it was at the start of scene i (who is on screen, the theme), silently.
+  function replayTo(i) {
+    for (var s = 0; s < i; s++) C.SCENES[s].steps.forEach(function (st) {
+      var p = st.params || {};
+      if (st.action === 'theme') { document.documentElement.style.setProperty('--bg', p.background); document.documentElement.style.setProperty('--accent', p.accent); }
+      if (st.action === 'ghost' && p.state === 'appear') { setArt(p.ghostId, p.imageUrl); slots[p.ghostId].classList.add('on'); }
+      if (st.action === 'ghost' && p.state === 'leave') slots[p.ghostId].className = 'ghost';
+    });
+  }
+
+  // ---- possession: a cursor the ghost drags around; the D-pad drags it back -------------------------
+  function placeCursor() { $('cursor').style.left = cursor.x + 'vw'; $('cursor').style.top = cursor.y + 'vh'; }
+  function startCursor(ms) {
+    cursorOn = true; cursor = { x: 50, y: 50 }; $('cursor').style.display = 'block'; placeCursor();
+    clearInterval(cursorTimer);
+    cursorTimer = setInterval(function () {
+      cursor.x = Math.min(90, Math.max(5, cursor.x + (Math.random() - .3) * 9));
+      cursor.y = Math.min(85, Math.max(10, cursor.y + (Math.random() - .5) * 9));
+      placeCursor();
+    }, 300);
+    setTimeout(stopCursor, ms);
+  }
+  function stopCursor() { cursorOn = false; clearInterval(cursorTimer); $('cursor').style.display = 'none'; }
+
+  // ---- the show and its ears ------------------------------------------------------------------------
+  var show = C.createShow({ onScene: playScene });
+  function hud(extra) {
+    var next = show.nextScene;
+    $('hud').textContent = show.scene.title + '   ·   next cue: ' + (next ? '“' + next.cues.join('” or “') + '”' : 'end') + (extra ? '   ·   ' + extra : '');
+  }
+  function hear(text, from) {
+    if (!started || !text) return;
+    var moved = show.hear(text);
+    hud((moved ? '✓ ' : '') + from + ': ' + String(text).slice(0, 60));
+  }
+  window.seance = { show: show, hear: hear };  // console: seance.hear('introduce yourself, ghosts')
+
+  function begin() {
+    if (started) return;
+    started = true;
+    $('start').style.display = 'none';
+    try { speechSynthesis.speak(new SpeechSynthesisUtterance('')); } catch (_) {}  // unlock audio on this gesture
+    show.reset();
+    if (params.get('hud') === '1') $('hud').classList.add('show');
+    startBee(); startMic();
+  }
+
+  // Bee lines (and `make bee-say`) through the timeline. Only lines newer than page start count.
+  function startBee() {
+    var api = params.get('api');
+    if (!api) return;
+    api = api.replace(/\/+$/, '');
+    var since = String(Date.now()).padStart(13, '0'), seen = {};
+    (async function poll() {
+      try {
+        var res = await fetch(api + '/events?since=' + encodeURIComponent(since) + '&limit=50', { cache: 'no-store' });
+        var body = await res.json();
+        (body.events || []).slice().sort(function (a, b) { return a.sk < b.sk ? -1 : 1; }).forEach(function (e) {
+          if (seen[e.sk]) return; seen[e.sk] = 1;
+          if (e.sk > since) since = e.sk;
+          var text = e.data && e.data.text;
+          if (text && (e.kind === 'bee.utterance' || e.deviceId === 'bee-1')) hear(text, 'bee');
+        });
+      } catch (_) {}
+      setTimeout(poll, 700);
+    })();
+  }
+
+  // The laptop mic (Chrome). Interim results make the cue fire as soon as the word is said.
+  function startMic() {
+    var R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (params.get('mic') !== '1' || !R) return;
+    var rec = new R();
+    rec.continuous = true; rec.interimResults = true; rec.lang = 'en-US';
+    rec.onresult = function (ev) {
+      for (var i = ev.resultIndex; i < ev.results.length; i++) hear(ev.results[i][0].transcript, 'mic');
+    };
+    rec.onend = function () { try { rec.start(); } catch (_) {} };
+    try { rec.start(); } catch (_) {}
+  }
+
+  // Keys: the Fire TV remote in Silk sends arrows, Enter and media keys.
+  addEventListener('keydown', function (e) {
+    if (document.activeElement === $('type')) {
+      if (e.key === 'Enter') { hear($('type').value, 'typed'); $('type').value = ''; }
+      if (e.key === 'Escape' || e.key === 'Enter') { $('type').style.display = 'none'; $('type').blur(); }
+      return;
+    }
+    if (!started) { if (['Enter', ' ', 'ArrowRight', 'MediaPlayPause'].indexOf(e.key) !== -1 || e.key.length === 1) { e.preventDefault(); begin(); } return; }
+    if ((cursorOn || show.scene.id === 'consent') && e.key.indexOf('Arrow') === 0) {
+      e.preventDefault();
+      var d = { ArrowLeft: [-8, 0], ArrowRight: [8, 0], ArrowUp: [0, -8], ArrowDown: [0, 8] }[e.key];
+      cursor.x = Math.min(90, Math.max(5, cursor.x + d[0])); cursor.y = Math.min(85, Math.max(10, cursor.y + d[1])); placeCursor();
+      return;
+    }
+    var k = e.key;
+    if (['Enter', 'ArrowRight', 'PageDown', 'MediaFastForward', 'MediaTrackNext', 'n'].indexOf(k) !== -1) { e.preventDefault(); show.next(); }
+    else if (['ArrowLeft', 'PageUp', 'MediaRewind', 'MediaTrackPrevious', 'Backspace', 'b'].indexOf(k) !== -1) { e.preventDefault(); show.back(); }
+    else if (k === 'r') show.replay();
+    else if (k === '0') show.reset();
+    else if (k === 'h') $('hud').classList.toggle('show');
+    else if (k === 't') { e.preventDefault(); $('type').style.display = 'block'; $('type').focus(); }
+    hud();
+  });
+  $('start').addEventListener('click', begin);
+})();
+</script>
+</body>
+</html>
