@@ -5,3 +5,4 @@ One line per meaningful change on game day (the AgentStop hook appends here).
 - 13:17 infra: stack code now matches the live stack (named dashboard access control, MODEL_ID pinned), so deploys from main stop rolling back
 - 13:46 infra: Bee API for the ghost scenes: "ghost" wake word, 45 s reply window, one demo session, async agent call (no 30 s cut-off), Polly + audio bucket for voices
 - 14:05 infra: fallback-page and curl lines from bee-1 now share the demo session with Bee lines, so the ghosts keep the conversation
+- 14:31 infra: audioUrl limit 1000 -> 4096 in the contract (presigned Polly URLs were 1,450+ chars, so ghosts could not speak)
