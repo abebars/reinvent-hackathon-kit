@@ -1,4 +1,4 @@
-.PHONY: doctor setup test lint secrets smoke dev deploy synth addons vega-config vega-test
+.PHONY: doctor setup test lint secrets smoke dev deploy synth addons vega-config vega-test bee-stream bee-latency bee-say
 
 PY ?= python3
 # Region: .env.local, then your shell, then the kit default us-east-1. Exported so agentcore/aws use it.
@@ -43,6 +43,18 @@ deploy: test synth
 
 smoke: ## end-to-end check against the deployed API: make smoke API=https://...
 	./scripts/smoke_test.sh "$(API)"
+
+bee-stream: ## stream the Bee into POST /events and reconnect on drops: make bee-stream [API=https://...] [QUIET=1]
+	@test -n "$(API)" || { echo "no API URL: deploy first or pass API=https://..."; exit 1; }
+	API_URL="$(API)" ./scripts/bee-stream.sh
+
+bee-say: ## typed Bee fallback, same path as a spoken line: make bee-say LINE="Ghosts, are you there?"
+	@test -n "$(API)" || { echo "no API URL: deploy first or pass API=https://..."; exit 1; }
+	API_URL="$(API)" ./scripts/bee-say.sh "$(LINE)"
+
+bee-latency: ## time the Bee path: make bee-latency [MODE=api|bee] [ARGS=--no-wake]
+	@test -n "$(API)" || { echo "no API URL: deploy first or pass API=https://..."; exit 1; }
+	$(PY) scripts/bee_latency.py $(or $(MODE),api) --api "$(API)" $(ARGS)
 
 addons: ## install third-party Kiro skills (not committed, see docs/KIRO_ADDONS.md)
 	./scripts/install_kiro_addons.sh
