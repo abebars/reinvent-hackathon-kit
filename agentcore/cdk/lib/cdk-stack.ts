@@ -142,7 +142,12 @@ export class AgentCoreStack extends Stack {
     const distribution = new cloudfront.Distribution(this, 'Dashboard', {
       defaultRootObject: 'index.html',
       defaultBehavior: {
-        origin: origins.S3BucketOrigin.withOriginAccessControl(siteBucket),
+        // CloudFront names are account-wide, so include the region: lets stacks in two regions coexist.
+        origin: origins.S3BucketOrigin.withOriginAccessControl(siteBucket, {
+          originAccessControl: new cloudfront.S3OriginAccessControl(this, 'DashboardOac', {
+            originAccessControlName: `${this.stackName}-${this.region}-dashboard`,
+          }),
+        }),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
       },
     });
