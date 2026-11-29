@@ -12,11 +12,11 @@ The audience expects the secrets of death. Instead they get a ghost with a grudg
 
 ## The ghosts
 
-Two or three pre-crafted, original characters with no real people behind them. Each has a persona, a grudge, a way of talking, a character image and a Polly voice.
+Three pre-crafted, original characters with no real people behind them. Each has a persona, a grudge, a way of talking, a character image and a Polly voice. The files are in `app/agent/ghosts/`.
 
-- **The Victorian gossip:** knows everyone's business, disapproves of all of it.
-- **The failed magician:** every answer is a trick that goes slightly wrong.
-- **The afterlife middle manager:** still trying to organise the dead, action items included.
+- **Boo-Launch:** a ghost of toy bricks who announces everything like a product launch, and has been in public preview since 1998.
+- **Lagatha:** an always-right, always-late Victorian lady whose halo is still buffering.
+- **Ghary:** the middle manager of the afterlife, with a clipboard, a rubber stamp and a backlog.
 
 ## How it works
 
