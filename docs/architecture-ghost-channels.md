@@ -29,6 +29,7 @@ flowchart LR
 
   subgraph AWS["AWS"]
     APIGW["API Gateway<br/>POST /events, GET /commands"]
+    LAMBDA["Device API Lambda<br/>stores bee.utterance<br/>wakes agent only on Spirits"]
     DDB[("DynamoDB<br/>timeline + command queue")]
     subgraph AC["Bedrock AgentCore"]
       RT["Runtime: Strands router agent<br/>picks the ghost, writes the line"]
@@ -44,7 +45,7 @@ flowchart LR
   JUDGE -- speaks --> BEE --> BAPP
   BC -- real time --> BSTREAM -- webhook POST --> APIGW
   JUDGE -. backup .-> FALL --> APIGW
-  APIGW --> LAMBDA["Device API Lambda<br/>stores bee.utterance<br/>wakes agent only on Spirits"] --> DDB
+  APIGW --> LAMBDA --> DDB
   LAMBDA -- ask_agent --> RT
   RT <--> MEM
   RT --> BR
