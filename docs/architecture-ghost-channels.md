@@ -3,8 +3,8 @@
 ![Ghost Channels architecture](img/ghost-channels-architecture.png)
 
 ## The flow, step by step
-1. **Hear.** A judge says "Spirits, ..." near the Bee. The Bee CLI streams the line to `bee_adapter.py` on the team laptop, which keeps only wake-phrase lines and posts them to `POST /events`. Backup: the typed or Nova Sonic question page posts to the same route.
-2. **Store and route.** API Gateway -> device API Lambda writes the event to DynamoDB and calls `ask_agent` on AgentCore Runtime with a stable session id.
+1. **Hear.** A judge says "Spirits, ..." near the Bee. The Bee app sends it to the Bee cloud, and `bee stream --types new-utterance --webhook-endpoint $API_URL/events` pushes each line straight to API Gateway in real time (no custom code; see `docs/bee-streaming.md`). Backup: the typed or Nova Sonic question page posts to the same route.
+2. **Store and route.** API Gateway -> device API Lambda stores every line as `bee.utterance` and calls `ask_agent` on AgentCore Runtime only when the line contains the wake phrase.
 3. **Think.** The Strands router agent picks the ghost, reads its grudges and "who said what" from AgentCore Memory, and writes the line with the Bedrock model.
 4. **Show and speak.** `device_send` queues `show` / `theme` commands in DynamoDB; the Fire TV polls `GET /commands` every second and renders the ghost card. Polly speaks the line in that ghost's voice.
 5. **Possess (the AWS beat).** The ghost calls `possess_remote` through AgentCore Gateway. Policy (Cedar) DENIES it until the `consent` tool returned true in this session; the TV shows the DENY and request id. After "Spirits, you may enter", the same call is ALLOWED and the tools Lambda queues `nudge_cursor` / `flicker` for the TV.
@@ -22,13 +22,13 @@ flowchart LR
     FALL["Fallback page<br/>typed or Nova Sonic question"]
   end
 
-  subgraph LAPTOP["Team laptop"]
-    BCLI["Bee CLI stream"] --> BAD["bee_adapter.py<br/>filters wake phrase"]
+  subgraph BEECLOUD["Bee (Amazon)"]
+    BAPP["Bee phone app<br/>Developer Mode"] --> BC["Bee cloud<br/>new-utterance events"]
   end
+  BSTREAM["bee stream --webhook-endpoint<br/>(no custom code)"]
 
   subgraph AWS["AWS"]
     APIGW["API Gateway<br/>POST /events, GET /commands"]
-    LAMBDA["Device API Lambda"]
     DDB[("DynamoDB<br/>timeline + command queue")]
     subgraph AC["Bedrock AgentCore"]
       RT["Runtime: Strands router agent<br/>picks the ghost, writes the line"]
@@ -41,9 +41,10 @@ flowchart LR
     TOOLS["Tools Lambda<br/>queues nudge_cursor / flicker"]
   end
 
-  JUDGE -- speaks --> BEE --> BCLI
+  JUDGE -- speaks --> BEE --> BAPP
+  BC -- real time --> BSTREAM -- webhook POST --> APIGW
   JUDGE -. backup .-> FALL --> APIGW
-  BAD --> APIGW --> LAMBDA --> DDB
+  APIGW --> LAMBDA["Device API Lambda<br/>stores bee.utterance<br/>wakes agent only on Spirits"] --> DDB
   LAMBDA -- ask_agent --> RT
   RT <--> MEM
   RT --> BR
