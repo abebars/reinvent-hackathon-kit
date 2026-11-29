@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 GHOSTS_DIR = Path(__file__).resolve().parent / "ghosts"
+_HIDDEN_SECTIONS = ("example lines", "interrupts")
 PLACEHOLDER_EMOTIONS = ("neutral", "delighted", "smug", "indignant", "sulking", "flustered", "weary", "scheming")
 
 
@@ -30,6 +31,17 @@ class Ghost:
             "defaultEmotion": self.default_emotion,
             "allowedEmotions": list(self.allowed_emotions),
         }
+
+    def prompt_text(self) -> str:
+        """The character file without its example and interruption lines. They set the style, but the model copies
+        them word for word if it can see them, so it never sees them."""
+        kept, hidden = [], False
+        for raw in self.bible.splitlines():
+            if raw.startswith("## "):
+                hidden = raw[3:].strip().lower().startswith(_HIDDEN_SECTIONS)
+            if not hidden:
+                kept.append(raw)
+        return "\n".join(kept).strip()
 
     def voice_hint(self) -> dict | None:
         """The `voice` hint for the TV (see docs/ws-contract.md), from this ghost's voice entry."""

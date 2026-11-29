@@ -11,6 +11,7 @@ from prompts import system_prompt
 from stage import get_stage
 from strands import Agent
 from strands.agent.conversation_manager.null_conversation_manager import NullConversationManager
+from strands.types.exceptions import MaxTokensReachedException
 from tools import GHOST_TOOLS
 
 # The Ghost Channels agent acts only through the ghost tools (see tools/ghost.py and docs/agent-skeleton.md).
@@ -73,13 +74,17 @@ def create_app():
             agent = _get_agent(session_id, actor_id)
             agent.messages[:] = trim_history(agent.messages)  # a long saved session must not slow the show
 
-            async for event in agent.stream_async(agent_input):
-                if not isinstance(event, dict) or "event" not in event:
-                    continue
-                cbs = event["event"].get("contentBlockStart")
-                if cbs is not None and not cbs.get("start"):
-                    continue
-                yield event
+            try:
+                async for event in agent.stream_async(agent_input):
+                    if not isinstance(event, dict) or "event" not in event:
+                        continue
+                    cbs = event["event"].get("contentBlockStart")
+                    if cbs is not None and not cbs.get("start"):
+                        continue
+                    yield event
+            except MaxTokensReachedException:  # the lines already sent stand; do not fail the whole call
+                log.warning("the model hit its token limit; stopping this turn")
+                yield _text_event("The ghosts have said their piece.")
 
     return app
 

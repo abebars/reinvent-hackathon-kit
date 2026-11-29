@@ -115,7 +115,8 @@ def test_the_prompt_says_to_speak_each_line_once_and_to_ask_properly():
     text = prompts.system_prompt(placeholder_cast())
     assert "exactly ONCE per line" in text
     assert 'never a bare\n  "Question?"' in text
-    assert "Write fresh lines" in text
+    assert "Write every reply fresh" in text
+    assert "SPOKEN ALOUD" in text
 
 
 def test_a_cast_and_a_setting_can_be_swapped_in():
