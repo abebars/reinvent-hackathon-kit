@@ -10,3 +10,4 @@ One line per meaningful change on game day (the AgentStop hook appends here).
 - 14:35 device: bee-stream now pipes bee stream --json through bee_forward.py (the Bee CLI wants a body template for webhooks)
 - 14:43 device: noisy-room filters for the Bee forwarder (BEE_KEYWORDS=demo, BEE_SPEAKER)
 - 14:40 infra: agent call from the device API waits up to 110 s (was 60 s, a summon timed out during a deploy) and never retries
+- 15:07 infra: one agent turn at a time per session; lines during a turn wait (newest kept) and run next, so the demo session cannot get stuck

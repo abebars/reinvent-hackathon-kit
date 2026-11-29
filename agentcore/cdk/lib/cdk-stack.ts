@@ -74,9 +74,9 @@ export class AgentCoreStack extends Stack {
       runtime: lambda.Runtime.PYTHON_3_13,
       handler: 'handler.handler',
       code: lambda.Code.fromAsset(path.join(repoRoot(), 'services', 'device_api')),
-      // API Gateway still cuts HTTP requests at 30 s; the longer timeout is for the async agent copy
-      // that POST /events starts (see handler.post_event).
-      timeout: Duration.seconds(120),
+      // API Gateway still cuts HTTP requests at 30 s. The longer timeout is for the async agent copy that POST /events
+      // starts (handler.post_event), which may run a waiting line right after its own turn (handler.run_turns).
+      timeout: Duration.seconds(300),
       retryAttempts: 0, // a retried async agent call would make a ghost say its line twice
       memorySize: 512,
       logGroup: new logs.LogGroup(this, 'DeviceApiLogs', {

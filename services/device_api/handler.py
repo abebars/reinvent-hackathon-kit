@@ -18,6 +18,7 @@ from typing import Any
 
 import boto3
 from boto3.dynamodb.conditions import Key
+from botocore.exceptions import ClientError
 
 TABLE_NAME = os.environ.get("TABLE_NAME", "")
 BUS_NAME = os.environ.get("BUS_NAME", "")
@@ -262,6 +263,76 @@ def run_agent(prompt: str, actor_id: str, session_id: str | None) -> str:
     return reply
 
 
+# ---- one agent turn at a time per session ------------------------------------------------------
+# Overlapping calls on one AgentCore session got it stuck (every later Bee line timed out). So while a turn is
+# running for a session, a new line is saved as that session's *pending* line instead of starting a second call.
+# Only the newest one is kept, so a burst of lines becomes one turn. The turn that holds the lock runs it when it
+# finishes. The lock expires on its own after TURN_LOCK_SECONDS, so a crashed turn can never wedge the session.
+TURN_LOCK_SECONDS = int(os.environ.get("TURN_LOCK_SECONDS", "120"))
+
+
+def try_start_turn(session_id: str, now_s: int | None = None) -> bool:
+    """Take the session's turn lock. False if another turn holds it and has not expired."""
+    now_s = now_s or int(time.time())
+    try:
+        _tbl().put_item(
+            Item={"pk": "agentlock", "sk": session_id, "expiresAt": now_s + TURN_LOCK_SECONDS, "ttl": now_s + 3600},
+            ConditionExpression="attribute_not_exists(pk) OR expiresAt < :now",
+            ExpressionAttributeValues={":now": now_s},
+        )
+    except ClientError as err:
+        if err.response.get("Error", {}).get("Code") == "ConditionalCheckFailedException":
+            return False
+        raise
+    return True
+
+
+def refresh_turn(session_id: str) -> None:
+    now_s = int(time.time())
+    item = {"pk": "agentlock", "sk": session_id, "expiresAt": now_s + TURN_LOCK_SECONDS, "ttl": now_s + 3600}
+    _tbl().put_item(Item=item)
+
+
+def end_turn(session_id: str) -> None:
+    _tbl().delete_item(Key={"pk": "agentlock", "sk": session_id})
+
+
+def save_pending(session_id: str, job: dict) -> None:
+    """Keep this line to run after the current turn. Replaces any older pending line."""
+    item = {"pk": "agentpending", "sk": session_id, "job": json.dumps(job), "ttl": int(time.time()) + 600}
+    _tbl().put_item(Item=item)
+
+
+def take_pending(session_id: str) -> dict | None:
+    resp = _tbl().delete_item(Key={"pk": "agentpending", "sk": session_id}, ReturnValues="ALL_OLD")
+    job = (resp or {}).get("Attributes", {}).get("job")
+    return json.loads(job) if job else None
+
+
+def run_turns(job: dict) -> None:
+    """Run this turn, then any line that arrived meanwhile, then release the session (the async copy's job)."""
+    session_id = job.get("sessionId")
+    while True:
+        try:
+            run_agent(job["prompt"], actor_id=job["actorId"], session_id=session_id)
+        except Exception:  # noqa: BLE001, S110 - already on the timeline as agent.error; keep the session moving
+            pass
+        if not session_id:
+            return
+        following = take_pending(session_id)
+        if following is None:
+            end_turn(session_id)
+            # A line saved between take_pending and end_turn would be stranded: if we can take the lock back, check.
+            if not try_start_turn(session_id):
+                return  # another turn started and owns any pending line
+            following = take_pending(session_id)
+            if following is None:
+                end_turn(session_id)
+                return
+        refresh_turn(session_id)  # the next turn gets its own TURN_LOCK_SECONDS
+        job = following
+
+
 def post_event(body: dict) -> dict:
     body = from_bee(body) or body
     if body.get("deviceId") == BEE_DEVICE_ID:
@@ -273,6 +344,7 @@ def post_event(body: dict) -> dict:
     item = record_event(body.get("deviceId", ""), body.get("kind", "event"), body.get("data") or {})
     reply = None
     queued = False
+    waiting = False
     if body.get("askAgent"):
         prompt = (
             body.get("prompt")
@@ -280,17 +352,17 @@ def post_event(body: dict) -> dict:
         )
         session_id = body.get("sessionId")
         if ASYNC_AGENT and SELF_FUNCTION_NAME:
-            _lambda().invoke(
-                FunctionName=SELF_FUNCTION_NAME,
-                InvocationType="Event",
-                Payload=json.dumps(
-                    {"asyncAsk": {"prompt": prompt, "actorId": item["deviceId"], "sessionId": session_id}}
-                ).encode(),
-            )
+            job = {"prompt": prompt, "actorId": item["deviceId"], "sessionId": session_id}
+            if session_id and not try_start_turn(session_id):
+                save_pending(session_id, job)  # a turn is running: it runs this line next
+                waiting = True
+            else:
+                payload = json.dumps({"asyncAsk": job}).encode()
+                _lambda().invoke(FunctionName=SELF_FUNCTION_NAME, InvocationType="Event", Payload=payload)
             queued = True
         else:
             reply = run_agent(prompt, actor_id=item["deviceId"], session_id=session_id)
-    return _response(202, {"ok": True, "sk": item["sk"], "reply": reply, "queued": queued})
+    return _response(202, {"ok": True, "sk": item["sk"], "reply": reply, "queued": queued, "waiting": waiting})
 
 
 def get_events(params: dict) -> dict:
@@ -329,8 +401,7 @@ def post_ask(body: dict) -> dict:
 def handler(event: dict, context: Any) -> dict:
     # Our own async copy (from post_event): run the agent with no 30 s API Gateway limit.
     if "asyncAsk" in event:
-        job = event["asyncAsk"]
-        run_agent(job["prompt"], actor_id=job["actorId"], session_id=job.get("sessionId"))
+        run_turns(event["asyncAsk"])
         return {"ok": True}
 
     # IoT Core topic rule invokes us with the MQTT payload directly.
