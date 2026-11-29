@@ -14,9 +14,9 @@ npm install -g @beeai/cli && bee login        # once, off camera
 make bee-stream                               # or: API_URL=<ApiUrl> ./scripts/bee-stream.sh
 ```
 
-`scripts/bee-stream.sh` runs `bee stream --types new-utterance --json --webhook-endpoint "$API_URL/events"` and restarts it the moment it exits, because Bee delivers at most once and lines spoken while disconnected are lost. `QUIET=1` hides the transcript in the terminal (the screen is livestreamed). Ctrl-C stops it.
+`scripts/bee-stream.sh` runs `bee stream --types new-utterance --json | scripts/bee_forward.py "$API_URL"` (each JSON line becomes one `POST /events`) and restarts it the moment it exits, because Bee delivers at most once and lines spoken while disconnected are lost. `QUIET=1` hides the transcript in the terminal (the screen is livestreamed). Ctrl-C stops it.
 
-If the webhook wraps the event (`{"type":"new-utterance","data":{...}}`) that works too. If Bee's default webhook body turns out to differ, set `--webhook-body` to send the event JSON as is.
+If the webhook wraps the event (`{"type":"new-utterance","data":{...}}`) that works too. Newer Bee CLIs refuse `--webhook-endpoint` without a `--webhook-body` template ("--webhook-body is required"), so we pipe `--json` through `bee_forward.py` instead. Any line it can't read is printed as "skipped", so the real shape shows up on screen.
 
 ```
 Bee wearable -> phone app -> Bee cloud -> bee stream (laptop) --webhook--> API Gateway POST /events
