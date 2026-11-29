@@ -1,0 +1,13 @@
+{
+  "note": "The shared emotion vocabulary. The agent picks one per reply and sends it as `emotion` in the `ghost` command. The TV maps it to the accent colour, motion and face below. Values are starting suggestions. Piece 5 owns this file.",
+  "emotions": {
+    "neutral": { "accent": "#9AA5B1", "motion": "float", "emoji": "👻" },
+    "delighted": { "accent": "#FFD166", "motion": "bounce", "emoji": "😄" },
+    "smug": { "accent": "#C77DFF", "motion": "slow-sway", "emoji": "😏" },
+    "indignant": { "accent": "#EF476F", "motion": "shake", "emoji": "😤" },
+    "sulking": { "accent": "#4D6D9A", "motion": "droop", "emoji": "😒" },
+    "flustered": { "accent": "#FF9F1C", "motion": "flicker", "emoji": "😳" },
+    "weary": { "accent": "#8D99AE", "motion": "sink", "emoji": "😩" },
+    "scheming": { "accent": "#06D6A0", "motion": "lean-in", "emoji": "😈" }
+  }
+}

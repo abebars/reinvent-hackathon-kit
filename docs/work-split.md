@@ -15,10 +15,10 @@ Never edit a file outside your piece. If you need a change there, ask the owner.
 | Piece | Owns (edit freely) |
 |---|---|
 | 1 Bee and input | `docs/bee-streaming.md`, `web/dashboard/ask.html`, `scripts/bee-stream.sh`, `TEAM.md`, `docs/demo-script.md`, `docs/pitch.md`, `docs/submission.md`, `PRIOR_WORK.md`, `.kiro/steering/product.md` |
-| 2 Backend and infra | `services/device_api/`, `agentcore/` (including `agentcore/cdk/lib/cdk-stack.ts` and its lockfile), `contracts/` |
-| 3 Agent | `app/agent/` (new files `ghosts.py`, `tools/ghost.py`, `tools/polly.py`, and the one line in `tools/__init__.py`), `app/voice/` |
+| 2 Backend and infra | `services/device_api/`, `agentcore/` (including `agentcore/cdk/lib/cdk-stack.ts` and its lockfile), `contracts/` (except `emotions.json`) |
+| 3 Agent | `app/agent/` (the ghost files in `app/agent/ghosts/`, new files `ghosts.py`, `tools/ghost.py`, `tools/polly.py`, and the one line in `tools/__init__.py`), `app/voice/` |
 | 4 TV harness | `devices/vega/app/src/hackkit.ts`, `App.tsx`, `config.ts`, `src/__tests__/hackkit.test.ts`, `web/dashboard/tv.html` |
-| 5 Ghost look and sound | New files only: `devices/vega/app/src/Ghost.tsx`, `src/audio.ts`, `web/dashboard/ghosts/` (art), `web/dashboard/ghost.js` |
+| 5 Ghost look and sound | New files only: `devices/vega/app/src/Ghost.tsx`, `src/audio.ts`, `web/dashboard/ghosts/` (art), `web/dashboard/ghost.js`, and `contracts/emotions.json` |
 
 **Shared files with a single owner.** These are the likely conflicts, so only the named person edits them:
 
@@ -77,7 +77,7 @@ Sample payloads for every contract are in `contracts/`.
 | `show` | `title`, `text`, `emoji`, `imageUrl`, `items` | exists |
 | `theme` | `background`, `accent` | exists |
 | `clear` | none | exists |
-| `ghost` | `ghostId`, `name`, `state` (`appear`, `talk`, `idle`, `leave`), `imageUrl`, `text` | **new** |
+| `ghost` | `ghostId`, `name`, `state` (`appear`, `talk`, `idle`, `leave`), `emotion` (one of `contracts/emotions.json`), `imageUrl`, `text` | **new** |
 | `speak` | `ghostId`, `audioUrl` | **new** |
 | `nudge_cursor` | `durationMs` (the TV runs it by itself, and a judge's press cancels it on the device) | **new** |
 | `flicker` | `durationMs` | **new** |
@@ -88,7 +88,9 @@ Anything the TV does not know shows as plain text, so a missing verb is visible,
 
 **Audio.** The agent calls Polly, saves the MP3 to S3, and sends a `speak` command with a presigned URL. The TV app plays the URL.
 
-**Ghost art.** PNGs in `web/dashboard/ghosts/`, served by the existing CloudFront, used as `imageUrl`.
+**Ghost art.** PNGs in `web/dashboard/ghosts/`, served by the existing CloudFront, used as `imageUrl`. One image per ghost: the emotion changes the colour, motion and face from `contracts/emotions.json`, not the picture.
+
+**Ghost personalities and emotions.** The three ghosts' personalities, life histories, grudges, relationships, voices and allowed emotions are in `app/agent/ghosts/` (one file per ghost, plus `ghosts.json` and a README). The agent returns `{ghostId, emotion, text}` for every reply. The shared emotion list is `contracts/emotions.json`, and a test checks the two stay consistent.
 
 ## Piece 1: Bee and input
 
@@ -128,7 +130,7 @@ Anything the TV does not know shows as plain text, so a missing verb is visible,
 **You own:** `app/agent/` (`prompts.py`, new `ghosts.py`, `tools/ghost.py`, `tools/polly.py`, tests).
 
 **Do:**
-1. A router agent that picks one of three original ghosts (a Victorian gossip, a failed magician, an afterlife middle manager) from the question, each with a persona, a grudge and a short reply of 25 words or fewer.
+1. A router agent that picks one of three original ghosts from the question (a Victorian gossip, a failed magician, an afterlife middle manager). Load each ghost's personality, life history, grudges, emotions and voice from `app/agent/ghosts/`, and reply as `{ghostId, emotion, text}` with text of 25 words or fewer. Read `app/agent/ghosts/README.md` first, and edit the ghost files to make the characters funnier.
 2. AgentCore Memory for grudges and who said what (`app/agent/memory/`).
 3. For each reply: `device_send("firetv-1", "ghost", ...)` for the visual, then Polly with one voice per ghost, save to S3, and `device_send("firetv-1", "speak", {audioUrl})`.
 4. Call `possess_remote` and `consent` through Gateway for the possession beat.
@@ -159,7 +161,7 @@ Anything the TV does not know shows as plain text, so a missing verb is visible,
 
 **Do:**
 1. Make the character art for three ghosts and a ghost-radar frame, before the event, with no image generation live. Pieces 3 and 4 need the `imageUrl`s early, so push placeholder art first.
-2. Render the ghost states (`appear`, `talk`, `idle`, `leave`) with React Native's built-in `Animated`.
+2. Render the ghost states (`appear`, `talk`, `idle`, `leave`) with React Native's built-in `Animated`, and show each `emotion` with its accent colour, motion and face from `contracts/emotions.json`. You own that file, so tune the values as you build.
 3. Play the `speak` audio URL in the Vega app. **Test this first,** because it is not yet verified. If the Vega app cannot play audio, use the browser twin or a laptop speaker and say so.
 4. Stretch: mouth movement timed by Polly.
 

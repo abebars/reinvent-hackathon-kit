@@ -4,10 +4,11 @@
   "action": "ghost",
   "params": {
     "ghostId": "gossip",
-    "name": "The Victorian Gossip",
-    "state": "appear",
+    "name": "Lady Hortensia Pemberton-Vale",
+    "state": "talk",
+    "emotion": "indignant",
     "imageUrl": "/ghosts/gossip.png",
-    "text": "I have watched over this house for 200 years. Nobody has ever cleaned behind that fridge."
+    "text": "Two hundred years I have watched this house. Nobody has ever cleaned behind that fridge."
   },
   "ts": 1796000000000
 }
