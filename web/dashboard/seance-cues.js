@@ -31,12 +31,13 @@
   var flicker = function (ms) { return { action: 'flicker', params: { durationMs: ms } }; };
   var theme = function (bg, accent) { return { action: 'theme', params: { background: bg, accent: accent } }; };
   var wait = function (ms) { return { action: 'wait', params: { ms: ms } }; };
+  var banner = function (text) { return { action: 'banner', params: { text: text, ms: 2200 } }; };
 
   var SCENES = [
     { id: 'dark', title: 'Before the séance', cues: [], steps: [theme('#05070D', '#7CFFB2')] },
     {
       id: 'summon', title: '1 · Summon', cues: ['call upon', 'here present'],
-      steps: [
+      steps: [ banner('Round 1 · Summon the ghosts'),
         flicker(1500), theme('#071A12', '#7CFFB2'),
         appear('boo-launch', 'delighted'), wait(500), appear('lagatha', 'smug'), wait(500), appear('ghary', 'weary'), wait(600),
         talk('ghary', 'weary', 'Who booked this séance without a calendar invite?'),
@@ -52,7 +53,7 @@
     },
     {
       id: 'money', title: '3 · The money question', cues: ['money', 'spend'],
-      steps: [
+      steps: [ banner('Round 2 · Ask the dead'),
         talk('boo-launch', 'delighted', 'The prize? A reserved instance of eternity. Three-year term, all upfront.'),
         talk('lagatha', 'smug', 'But do tell us, mortal. What would YOU buy with it?', { asks: true, listenMs: 45000 }),
       ],
@@ -83,7 +84,7 @@
     },
     {
       id: 'possess', title: '7 · Ghary wants the remote', cues: ['remote'],
-      steps: [
+      steps: [ banner('Round 3 · Fight for the remote'),
         talk('ghary', 'scheming', 'Hand it over. I have a strategy for that thing.'),
         { action: 'policy', params: { decision: 'DENY', tool: 'possess_remote', rule: 'forbid possess_remote unless a human gave consent', requestId: 'simulated-1', ghostId: 'ghary', holdMs: 6000 } },
         talk('ghary', 'indignant', 'Denied? By a rule? I AM the rules.'),
@@ -100,7 +101,7 @@
     },
     {
       id: 'close', title: '9 · Close', cues: ['is the ear', 'are the door'],
-      steps: [
+      steps: [ banner('Game over · The ghosts win'),
         { action: 'card', params: {
           title: 'Ghost Channels',
           note: 'Live tonight: Bee, API Gateway, Lambda, the TV. Ghost lines: scripted.',

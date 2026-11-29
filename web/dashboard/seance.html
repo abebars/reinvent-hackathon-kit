@@ -50,6 +50,9 @@
   #card.DIAGRAM .box { width:90vw; } #card.DIAGRAM img { display:block; max-width:100%; max-height:62vh; margin:0 auto; border-radius:1vh; }
   #card .note { font-size:2.6vh; color:#FFE08A; margin-top:1.5vh; }
   #card ol { font-size:3.6vh; line-height:1.5; margin:2vh 0; }
+  #banner { position:absolute; inset:0; display:none; align-items:center; justify-content:center; text-align:center; padding:0 5vw; font-size:11vh; font-weight:900; color:var(--accent); background:rgba(0,0,0,.85); text-transform:uppercase; letter-spacing:.05em; z-index:6; }
+  #banner.show { display:flex; animation: pop .5s ease-out; }
+  @keyframes pop { from { transform:scale(1.4); opacity:0; } to { transform:none; opacity:1; } }
   #cursor { position:absolute; width:6vh; height:6vh; display:none; font-size:6vh; line-height:1; filter: drop-shadow(0 0 2vh #FF4D5E); transition: left .25s, top .25s; z-index:5; }
   #cursor::after { content:'👉'; }
   #hud { position:absolute; left:5vw; bottom:1.5vh; font-size:2.4vh; color:#8A90A2; display:none; }
@@ -71,6 +74,7 @@
   <div id="bubble"></div>
 </div>
 <div id="card"><div class="box"><div class="who"></div><div class="verdict"></div><div class="detail"></div></div></div>
+<div id="banner"></div>
 <div id="cursor"></div>
 <div id="hud"></div>
 <input id="type" placeholder="Type a line and press Enter (Esc to close)">
@@ -177,6 +181,12 @@
         d.replaceChildren(ol, line, Object.assign(document.createElement('div'), { className: 'note', textContent: p.note || '' }));
         return sleep(2500);
       }
+      case 'banner': {
+        var bn = $('banner'); bn.textContent = p.text; bn.className = 'show';
+        await sleep(p.ms);
+        if (token === run) bn.className = '';
+        return;
+      }
       case 'diagram': {
         quiet();
         $('card').className = 'show ARCH DIAGRAM';
@@ -209,7 +219,7 @@
   async function playScene(scene, i, how) {
     var token = ++run;
     try { speechSynthesis.cancel(); } catch (_) {}
-    hideCard(); stopCursor(); quiet(); document.body.classList.remove('flicker');
+    hideCard(); stopCursor(); quiet(); document.body.classList.remove('flicker'); $('banner').className = '';
     if (how === 'back' || how === 'reset' || how === 'replay') resetStage();
     replayTo(i);  // a skipped scene still leaves the stage as it should be (who is on screen, the colours)
     for (var n = 0; n < scene.steps.length; n++) {

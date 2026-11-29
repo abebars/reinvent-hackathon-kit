@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(import.meta.url);
 const P = require('../../../../../web/dashboard/protocol.js');
 const C = require('../../../../../web/dashboard/seance-cues.js');
-const LOCAL = new Set(['wait', 'card', 'diagram']); // page-only steps, never sent over the wire
+const LOCAL = new Set(['wait', 'card', 'diagram', 'banner']); // page-only steps, never sent over the wire
 
 test('every scripted protocol step passes the locked contract', () => {
   for (const scene of C.SCENES) {
