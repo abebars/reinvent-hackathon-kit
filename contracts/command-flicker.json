@@ -1,7 +1,0 @@
-{
-  "id": "cmd-example-4",
-  "deviceId": "firetv-1",
-  "action": "flicker",
-  "params": { "durationMs": 1500 },
-  "ts": 1796000000300
-}

@@ -6,7 +6,7 @@
 1. **Hear.** A judge says "Spirits, ..." near the Bee. The Bee app sends it to the Bee cloud, and `bee stream --types new-utterance --webhook-endpoint $API_URL/events` pushes each line straight to API Gateway in real time (no custom code; see `docs/bee-streaming.md`). Backup: the typed or Nova Sonic question page posts to the same route.
 2. **Store and route.** API Gateway -> device API Lambda stores every line as `bee.utterance` and calls `ask_agent` on AgentCore Runtime only when the line contains the wake phrase.
 3. **Think.** The Strands router agent picks the ghost, reads its grudges and "who said what" from AgentCore Memory, and writes the line with the Bedrock model.
-4. **Show and speak.** `device_send` queues `show` / `theme` commands in DynamoDB; the Fire TV polls `GET /commands` every second and renders the ghost card. Polly speaks the line in that ghost's voice.
+4. **Show and speak.** `device_send` queues `show` / `theme` commands in DynamoDB; the Fire TV polls `GET /commands` every second and renders the ghost card. Polly speaks the line in that ghost's voice. **Update:** the agent now sends one message per frame over a WebSocket, with polling as the fallback. The format is locked in `docs/ws-contract.md`.
 5. **Possess (the AWS beat).** The ghost calls `possess_remote` through AgentCore Gateway. Policy (Cedar) DENIES it until the `consent` tool returned true in this session; the TV shows the DENY and request id. After "Spirits, you may enter", the same call is ALLOWED and the tools Lambda queues `nudge_cursor` / `flicker` for the TV.
 6. **Fight back.** The judge's D-pad presses go to `POST /events` as `remote.press` and always win over the ghost's nudges.
 

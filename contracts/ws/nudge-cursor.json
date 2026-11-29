@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "08512d4eaf9c43b6",
+  "seq": 7,
+  "ts": 1796000000600,
+  "deviceId": "firetv-1",
+  "action": "nudge_cursor",
+  "params": { "durationMs": 3000 }
+}

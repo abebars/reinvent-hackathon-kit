@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ghost-channels/ws-message.schema.json",
+  "title": "Ghost Channels message, agent to Fire TV (version 1)",
+  "description": "Structure only. The 25-word limit and the emotion names are checked in code (see docs/ws-contract.md).",
+  "type": "object",
+  "required": ["v", "id", "deviceId", "action", "params", "ts"],
+  "properties": {
+    "v": { "const": 1 },
+    "id": { "type": "string", "minLength": 8, "maxLength": 64 },
+    "seq": { "type": "integer", "minimum": 0 },
+    "ts": { "type": "integer", "minimum": 0 },
+    "deviceId": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "action": { "enum": ["ghost", "theme", "nudge_cursor", "flicker", "policy", "clear"] },
+    "params": { "type": "object" }
+  },
+  "allOf": [
+    { "if": { "properties": { "action": { "const": "ghost" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/ghost" } } } },
+    { "if": { "properties": { "action": { "const": "theme" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/theme" } } } },
+    { "if": { "properties": { "action": { "const": "nudge_cursor" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/nudgeCursor" } } } },
+    { "if": { "properties": { "action": { "const": "flicker" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/flicker" } } } },
+    { "if": { "properties": { "action": { "const": "policy" } } }, "then": { "properties": { "params": { "$ref": "#/$defs/policy" } } } },
+    { "if": { "properties": { "action": { "const": "clear" } } }, "then": { "properties": { "params": { "type": "object", "maxProperties": 0 } } } }
+  ],
+  "$defs": {
+    "assetUrl": { "type": "string", "pattern": "^(https?://|/)", "maxLength": 500 },
+    "ghost": {
+      "type": "object",
+      "required": ["state", "ghostId", "emotion"],
+      "properties": {
+        "state": { "enum": ["appear", "talk", "idle", "leave"] },
+        "ghostId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+        "emotion": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "imageUrl": { "$ref": "#/$defs/assetUrl" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "audioUrl": { "type": "string", "pattern": "^https?://", "maxLength": 1000 },
+        "asks": { "type": "boolean" },
+        "listenMs": { "type": "integer", "minimum": 5000, "maximum": 120000 },
+        "durationMs": { "type": "integer", "minimum": 1000, "maximum": 30000 }
+      },
+      "allOf": [
+        { "if": { "properties": { "state": { "const": "appear" } } }, "then": { "required": ["name", "imageUrl"] } },
+        { "if": { "properties": { "state": { "const": "talk" } } }, "then": { "required": ["name", "imageUrl", "text"] } }
+      ]
+    },
+    "theme": {
+      "type": "object",
+      "properties": {
+        "background": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "accent": { "type": "string", "minLength": 1, "maxLength": 30 }
+      },
+      "anyOf": [{ "required": ["background"] }, { "required": ["accent"] }]
+    },
+    "nudgeCursor": {
+      "type": "object",
+      "required": ["durationMs"],
+      "properties": { "durationMs": { "type": "integer", "minimum": 500, "maximum": 10000 } }
+    },
+    "flicker": {
+      "type": "object",
+      "required": ["durationMs"],
+      "properties": { "durationMs": { "type": "integer", "minimum": 200, "maximum": 5000 } }
+    },
+    "policy": {
+      "type": "object",
+      "required": ["decision", "tool", "rule", "requestId"],
+      "properties": {
+        "decision": { "enum": ["ALLOW", "DENY"] },
+        "tool": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "rule": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "requestId": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "ghostId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+        "holdMs": { "type": "integer", "minimum": 2000, "maximum": 15000 }
+      }
+    }
+  }
+}

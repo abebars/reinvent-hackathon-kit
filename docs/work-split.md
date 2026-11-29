@@ -15,9 +15,9 @@ Never edit a file outside your piece. If you need a change there, ask the owner.
 | Piece | Owns (edit freely) |
 |---|---|
 | 1 Bee and input | `docs/bee-streaming.md`, `web/dashboard/ask.html`, `scripts/bee-stream.sh`, `TEAM.md`, `docs/demo-script.md`, `docs/pitch.md`, `docs/submission.md`, `PRIOR_WORK.md`, `.kiro/steering/product.md` |
-| 2 Backend and infra | `services/device_api/`, `agentcore/` (including `agentcore/cdk/lib/cdk-stack.ts` and its lockfile), `contracts/` (except `emotions.json`) |
-| 3 Agent | `app/agent/` (the ghost files in `app/agent/ghosts/`, new files `ghosts.py`, `tools/ghost.py`, `tools/polly.py`, and the one line in `tools/__init__.py`), `app/voice/` |
-| 4 TV harness | `devices/vega/app/src/hackkit.ts`, `App.tsx`, `config.ts`, `src/__tests__/hackkit.test.ts`, `web/dashboard/tv.html` |
+| 2 Backend and infra | `services/device_api/`, `agentcore/` (including `agentcore/cdk/lib/cdk-stack.ts` and its lockfile), `contracts/` (except `emotions.json`; the locked `ws/` protocol changes only when pieces 3 and 4 agree) |
+| 3 Agent | `app/agent/` (`contract.py` is the agent side of the locked protocol, the ghost files in `app/agent/ghosts/`, new files `ghosts.py`, `tools/ghost.py`, `tools/polly.py`, and the one line in `tools/__init__.py`), `app/voice/` |
+| 4 TV harness | `devices/vega/app/src/protocol.ts` (the TV side of the locked protocol), `devices/vega/app/src/hackkit.ts`, `App.tsx`, `config.ts`, `src/__tests__/hackkit.test.ts`, `web/dashboard/tv.html` |
 | 5 Ghost look and sound | New files only: `devices/vega/app/src/Ghost.tsx`, `src/audio.ts`, `web/dashboard/ghosts/` (art), `web/dashboard/ghost.js`, and `contracts/emotions.json` |
 
 **Shared files with a single owner.** These are the likely conflicts, so only the named person edits them:
@@ -70,23 +70,22 @@ Sample payloads for every contract are in `contracts/`.
 
 **2 to 3: the agent call (exists).** `ask_agent(prompt, actor_id, session_id)` in `services/device_api/handler.py`. Use a stable session id for the whole demo so Memory keeps the ghosts' grudges.
 
-**3 to the TV: commands (exists, plus new verbs).** A command is `{"id","deviceId":"firetv-1","action","params","ts"}` in the queue, sent from the agent with `device_send`. The TV fetches `GET /commands?deviceId=firetv-1`.
+**3 to the TV: messages (locked, see `docs/ws-contract.md`).** The agent sends one JSON message per frame over a WebSocket, and puts the same message (same `id`) in the command queue as the polling fallback. The envelope is `{"v","id","seq","ts","deviceId":"firetv-1","action","params"}`. The agent builds and checks every message with `app/agent/contract.py`, and the TV parses them with `devices/vega/app/src/protocol.ts`. Both are tested against the samples in `contracts/ws/`.
 
 | action | params | status |
 |---|---|---|
-| `show` | `title`, `text`, `emoji`, `imageUrl`, `items` | exists |
+| `ghost` | `state` (`appear`, `talk`, `idle`, `leave`), `ghostId`, `emotion`, `name`, `imageUrl`, `text`, `audioUrl`, `asks`, `listenMs`, `durationMs` | **new, locked** |
 | `theme` | `background`, `accent` | exists |
 | `clear` | none | exists |
-| `ghost` | `ghostId`, `name`, `state` (`appear`, `talk`, `idle`, `leave`), `emotion` (one of `contracts/emotions.json`), `imageUrl`, `text` | **new** |
-| `speak` | `ghostId`, `audioUrl` | **new** |
-| `nudge_cursor` | `durationMs` (the TV runs it by itself, and a judge's press cancels it on the device) | **new** |
-| `flicker` | `durationMs` | **new** |
+| `nudge_cursor` | `durationMs` (the TV runs it by itself, and a judge's press cancels it on the device) | **new, locked** |
+| `flicker` | `durationMs` | **new, locked** |
+| `policy` | `decision`, `tool`, `rule`, `requestId` (the AgentCore Policy card) | **new, locked** |
 
-Anything the TV does not know shows as plain text, so a missing verb is visible, not silent.
+A ghost's voice is the `audioUrl` on its `talk` message, so a line and its sound arrive together. There is no separate `speak` message.
 
 **TV to cloud: remote presses (exists).** `POST /events` with `kind: "remote.press"` and `data: {key}`.
 
-**Audio.** The agent calls Polly, saves the MP3 to S3, and sends a `speak` command with a presigned URL. The TV app plays the URL.
+**Audio.** The agent calls Polly, saves the MP3 to S3, and puts a presigned URL in the `talk` message's `audioUrl`. The TV app plays it.
 
 **Ghost art.** PNGs in `web/dashboard/ghosts/`, served by the existing CloudFront, used as `imageUrl`. One image per ghost: the emotion changes the colour, motion and face from `contracts/emotions.json`, not the picture.
 
@@ -132,11 +131,11 @@ Anything the TV does not know shows as plain text, so a missing verb is visible,
 **Do:**
 1. A router agent that picks the right ghost from the question. The ghosts are not chosen yet, so build it against the registry in `app/agent/ghosts/` and test it with a fake ghost. Load each ghost's personality, life history, grudges, emotions and voice from there, and reply as `{ghostId, emotion, text}` with text of 25 words or fewer. Read `app/agent/ghosts/README.md` first.
 2. AgentCore Memory for grudges and who said what (`app/agent/memory/`).
-3. For each reply: `device_send("firetv-1", "ghost", ...)` for the visual, then Polly with one voice per ghost, save to S3, and `device_send("firetv-1", "speak", {audioUrl})`.
+3. For each reply: build a `ghost` `talk` message with `contract.ghost_params` and `contract.envelope`, run `contract.validate`, make the Polly voice (save the MP3 to S3) and put its URL in `audioUrl`, then send it over the WebSocket and the queue with the same `id`.
 4. Call `possess_remote` and `consent` through Gateway for the possession beat.
 5. Keep pre-written filler lines so no wait is ever silent.
 
-**Done when:** a test prompt "Spirits, who's haunting this room?" queues `ghost` and `speak` commands for at least two (fake) ghosts. Tests use fakes, no AWS calls.
+**Done when:** a test prompt "Spirits, who's haunting this room?" sends valid `ghost` `talk` messages (with an `audioUrl` once a voice is set) for at least two (fake) ghosts. Tests use fakes, no AWS calls.
 
 ## Piece 4: Fire TV app harness
 
@@ -145,7 +144,7 @@ Anything the TV does not know shows as plain text, so a missing verb is visible,
 **You own:** `devices/vega/app/src/hackkit.ts`, `App.tsx`, their tests, and the command handling in `web/dashboard/tv.html`.
 
 **Do:**
-1. Handle the new verbs in `applyCommand()`: store `ghost`, `speak`, `nudge_cursor` and `flicker` in the screen state so piece 5 can render them.
+1. Handle the new verbs in `applyCommand()`: follow `docs/ws-contract.md`: parse, dedupe and order the messages, keep the stage and the talk queue, and keep `nudge_cursor`, `flicker` and `policy` state, so piece 5 can render them.
 2. Poll `GET /commands` faster (try 250 to 500 ms). A WebSocket is not planned.
 3. `nudge_cursor` runs for its `durationMs` on the TV by itself, and any remote press cancels it at once, so the judge always wins.
 4. Keep reporting remote presses as `remote.press` events.
@@ -162,10 +161,10 @@ Anything the TV does not know shows as plain text, so a missing verb is visible,
 **Do:**
 1. Make placeholder art for one example ghost and a ghost-radar frame now, and real art once the ghosts are chosen, before the event, with no image generation live. Pieces 3 and 4 need the `imageUrl`s early, so push placeholder art first.
 2. Render the ghost states (`appear`, `talk`, `idle`, `leave`) with React Native's built-in `Animated`, and show each `emotion` with its accent colour, motion and face from `contracts/emotions.json`. You own that file, so tune the values as you build.
-3. Play the `speak` audio URL in the Vega app. **Test this first,** because it is not yet verified. If the Vega app cannot play audio, use the browser twin or a laptop speaker and say so.
+3. Play the `audioUrl` from each `ghost` `talk` message in the Vega app. **Test this first,** because it is not yet verified. If the Vega app cannot play audio, use the browser twin or a laptop speaker and say so.
 4. Stretch: mouth movement timed by Polly.
 
-**Done when:** a hand-posted `ghost` plus `speak` pair shows the ghost and plays its voice on the virtual device.
+**Done when:** a hand-posted `ghost` `talk` message with an `audioUrl` shows the ghost and plays its voice on the virtual device.
 
 ## Integration
 

@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": "7d9f3a6c2b1e4f08",
+  "seq": 1,
+  "ts": 1796000000000,
+  "deviceId": "firetv-1",
+  "action": "ghost",
+  "params": {
+    "state": "appear",
+    "ghostId": "example-ghost",
+    "name": "Example Ghost",
+    "imageUrl": "https://d111111abcdef8.cloudfront.net/ghosts/example-ghost.png",
+    "emotion": "neutral"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "v": 1,
+  "id": "3b845071d2cf46e9",
+  "seq": 10,
+  "ts": 1796000000900,
+  "deviceId": "firetv-1",
+  "action": "policy",
+  "params": {
+    "decision": "ALLOW",
+    "tool": "possess_remote",
+    "rule": "Consent was given by a judge in this session.",
+    "requestId": "req-example-0002",
+    "ghostId": "example-ghost",
+    "holdMs": 5000
+  }
+}

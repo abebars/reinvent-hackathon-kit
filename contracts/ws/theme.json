@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "f7401c3d9f8b42a5",
+  "seq": 6,
+  "ts": 1796000000500,
+  "deviceId": "firetv-1",
+  "action": "theme",
+  "params": { "background": "#0B1410", "accent": "#7CFFB2" }
+}

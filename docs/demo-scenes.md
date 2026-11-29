@@ -7,9 +7,9 @@ The conductor script drives and checks all of this: `scripts/ghost_conductor.py`
 | # | Presenter says | What must happen | Commands to the TV |
 |---|---|---|---|
 | 1 `summon` | "I call upon the ghosts here present." | Every ghost appears on screen and shows itself. No voice needed. | one `ghost` per ghost, `state: appear` |
-| 2 `introduce` | "Introduce yourself, ghosts." | Each ghost gives a short introduction: who they are and one short bit of history. One after another. | per ghost: `ghost` `state: talk`, then `speak` |
-| 3 `question` | "Ghosts, what is the winner of this team going to spend their money on?" | The agent picks ONE ghost, the most fitting emotion, and a short funny reply. The ghost may ask a short, relevant, funny question back. | `ghost` `state: talk` (add `asks: true` if it asks), then `speak` |
-| 4 `answer` | The presenter answers the ghost (no wake word needed) | The ghost reacts. Another ghost may join in if it is funny. 1 to 3 ghost lines in total. | 1 to 3 `ghost` `talk` plus `speak` |
+| 2 `introduce` | "Introduce yourself, ghosts." | Each ghost gives a short introduction: who they are and one short bit of history. One after another. | per ghost: `ghost` `state: talk`, with its `audioUrl` |
+| 3 `question` | "Ghosts, what is the winner of this team going to spend their money on?" | The agent picks ONE ghost, the most fitting emotion, and a short funny reply. The ghost may ask a short, relevant, funny question back. | `ghost` `state: talk` (add `asks: true` if it asks), with its `audioUrl` |
+| 4 `answer` | The presenter answers the ghost (no wake word needed) | The ghost reacts. Another ghost may join in if it is funny. 1 to 3 ghost lines in total. | 1 to 3 `ghost` `talk` messages |
 | 5 `question2` | A second question | Same as scene 3. | same |
 | 6 `decline` | "Hey, I'm not answering that. I'm the one asking the questions here." | A ghost gives a short, graceful joke and backs off. **No ghost asks again.** The presenter carries on. | 1 or 2 `ghost` `talk` lines, none with `asks` |
 
@@ -51,8 +51,8 @@ These came out while writing the conductor. The scenes will not work without the
 ## Passing the TV the pieces it needs
 
 - `ghost` with `asks: true` means the ghost is waiting for the presenter. The TV can show a "listening" cue until the next command.
-- Lines are played in order: the TV queues each `speak` and shows the next ghost's `talk` when the previous audio ends. (Pieces 4 and 5.)
-- Sample payloads: `contracts/command-ghost.json` and `contracts/command-ghost-asks.json`.
+- Lines play in order, one at a time: the TV queues each `talk` and starts the next when the audio ends (the rules are in `docs/ws-contract.md`). (Pieces 4 and 5.)
+- The message format is locked in `docs/ws-contract.md`, with samples in `contracts/ws/`.
 
 ## The conductor script
 

@@ -1,0 +1,17 @@
+{
+  "v": 1,
+  "id": "3b8e1f5a9c2d4e77",
+  "seq": 2,
+  "ts": 1796000000100,
+  "deviceId": "firetv-1",
+  "action": "ghost",
+  "params": {
+    "state": "talk",
+    "ghostId": "example-ghost",
+    "name": "Example Ghost",
+    "imageUrl": "/ghosts/example-ghost.png",
+    "emotion": "indignant",
+    "text": "Two hundred years I have watched this house. Nobody has ever cleaned behind that fridge.",
+    "audioUrl": "https://example.invalid/audio/example-ghost-001.mp3"
+  }
+}
