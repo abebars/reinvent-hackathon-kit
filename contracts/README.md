@@ -13,6 +13,8 @@ The ghost protocol, version 1. The spec is `docs/ws-contract.md`.
 
 ## Into the API
 
+Every endpoint, with its rules and responses: `docs/api.md`.
+
 - `bee-event.json`: what the Bee command-line tool posts to `POST /events`.
 - `ask-fallback.json`: the typed or voice fallback page posting the same thing.
 - `event-remote-press.json`: the TV reporting a remote key press to `POST /events`.
