@@ -187,6 +187,22 @@ def test_bee_lines_share_one_demo_session(fakes, monkeypatch):
     assert len(handler.DEMO_SESSION_ID) >= 33  # AgentCore's minimum session id length
 
 
+def test_fallback_shaped_bee_lines_join_the_demo_session(fakes, monkeypatch):
+    table, _ = fakes
+    calls = record_agent(monkeypatch)
+    fallback = json.loads((Path(__file__).resolve().parents[3] / "contracts" / "ask-fallback.json").read_text())
+    handler.post_event(fallback)
+    handler.post_event(bee("Ghosts, are you there?"))
+    assert calls[0]["session"] == calls[1]["session"] == handler.DEMO_SESSION_ID
+    assert table.items[0]["data"]["woke"] is True
+
+
+def test_other_devices_keep_their_own_sessions(fakes, monkeypatch):
+    calls = record_agent(monkeypatch)
+    handler.post_event({"deviceId": "cam-1", "kind": "motion", "askAgent": True})
+    assert calls[0]["session"] is None
+
+
 def test_reply_window_wakes_the_answer_without_a_wake_word(fakes, monkeypatch):
     table, _ = fakes
     calls = record_agent(monkeypatch)
