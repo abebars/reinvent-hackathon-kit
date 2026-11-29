@@ -12,7 +12,11 @@ def test_the_model_has_no_guardrail_unless_one_is_configured(monkeypatch):
     monkeypatch.setattr(load, "BedrockModel", RecordingModel)
     monkeypatch.delenv("GUARDRAIL_ID", raising=False)
     monkeypatch.delenv("MODEL_ID", raising=False)
-    assert load.load_model().config == {"model_id": load.DEFAULT_MODEL_ID}
+    assert load.load_model().config == {
+        "model_id": load.DEFAULT_MODEL_ID,
+        "max_tokens": 600,
+        "temperature": 0.7,
+    }
 
 
 def test_a_bedrock_guardrail_is_attached_when_configured(monkeypatch):

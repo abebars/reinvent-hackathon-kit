@@ -40,6 +40,8 @@ class Stage:
         self.asset_base = asset_base.rstrip("/")
         self.placeholders = placeholders
         self._said: list[tuple[str, str]] = []  # (ghost id, normalised line) said in this turn
+        self.scene = ""  # the current scene, set by the director
+        self._lines = 0  # lines sent so far this turn
 
     def ghost(self, ghost_id: str) -> Ghost | None:
         return next((g for g in self.cast if g.id == ghost_id), None)
@@ -47,6 +49,7 @@ class Stage:
     def begin_turn(self) -> None:
         """A new presenter line starts a new turn. Lines said before it may be said again."""
         self._said = []
+        self._lines = 0
 
     @staticmethod
     def _norm(text: str) -> str:
@@ -59,6 +62,12 @@ class Stage:
         return any(
             g == ghost_id and (new == old or new.startswith(old) or old.startswith(new)) for g, old in self._said
         )
+
+    def _line_budget(self) -> int | None:
+        """How many ghost lines a scene may have. It stops the model rambling on, or looping on a retry."""
+        if self.scene == "introduce":
+            return len(self.cast)
+        return {"question": 1, "answer": 3, "decline": 2}.get(self.scene)
 
     def roster(self) -> list[dict]:
         return [g.summary() for g in self.cast]
@@ -77,7 +86,13 @@ class Stage:
         return message
 
     def summon(self, ghost_ids: list[str] | None = None) -> dict:
-        """Make the ghosts appear on screen. All of them, or just the ones listed."""
+        """Make the ghosts appear on screen. All of them, or just the ones listed. Only in the summon scene: an "appear"
+        after a question would hide it from the reply window, and a ghost that speaks appears by itself anyway."""
+        if self.scene not in ("", "summon"):
+            return {
+                "status": "stop",
+                "note": "The ghosts are already on stage. Do not summon them again. Use ghost_say to make one speak.",
+            }
         wanted = [g for g in self.cast if not ghost_ids or g.id in ghost_ids]
         if not wanted:
             return {"status": "error", "error": f"no such ghosts. On stage: {[g.id for g in self.cast]}"}
@@ -99,6 +114,13 @@ class Stage:
                 "status": "duplicate",
                 "ghostId": ghost.id,
                 "note": "That ghost already said this line in this turn, so it was not sent again. Finish now.",
+            }
+        limit = self._line_budget()
+        if limit is not None and self._lines >= limit:
+            return {
+                "status": "stop",
+                "note": "This turn already has all the lines it needs, so this one was not sent. Stop now: call no "
+                "more tools and finish with a few words.",
             }
         audio_url = None
         try:
@@ -122,6 +144,7 @@ class Stage:
         except ValueError as err:
             return {"status": "error", "error": f"the message was invalid and was not sent: {err}"}
         self._said.append((ghost.id, self._norm(checked.text)))
+        self._lines += 1
         if checked.asks:
             self.state.open_reply_window(self.actor_id, ghost.id)
         result = {
