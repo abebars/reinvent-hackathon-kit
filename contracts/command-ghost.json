@@ -3,12 +3,12 @@
   "deviceId": "firetv-1",
   "action": "ghost",
   "params": {
-    "ghostId": "gossip",
-    "name": "Lady Hortensia Pemberton-Vale",
+    "ghostId": "example-ghost",
+    "name": "Example Ghost",
     "state": "talk",
-    "emotion": "indignant",
-    "imageUrl": "/ghosts/gossip.png",
-    "text": "Two hundred years I have watched this house. Nobody has ever cleaned behind that fridge."
+    "emotion": "smug",
+    "imageUrl": "/ghosts/example-ghost.png",
+    "text": "A short line in the ghost's voice, 25 words or fewer."
   },
   "ts": 1796000000000
 }

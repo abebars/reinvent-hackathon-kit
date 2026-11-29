@@ -90,7 +90,7 @@ Anything the TV does not know shows as plain text, so a missing verb is visible,
 
 **Ghost art.** PNGs in `web/dashboard/ghosts/`, served by the existing CloudFront, used as `imageUrl`. One image per ghost: the emotion changes the colour, motion and face from `contracts/emotions.json`, not the picture.
 
-**Ghost personalities and emotions.** The three ghosts' personalities, life histories, grudges, relationships, voices and allowed emotions are in `app/agent/ghosts/` (one file per ghost, plus `ghosts.json` and a README). The agent returns `{ghostId, emotion, text}` for every reply. The shared emotion list is `contracts/emotions.json`, and a test checks the two stay consistent.
+**Ghost personalities and emotions.** No ghosts are chosen yet. Each ghost's personality, life history, grudges, relationships, voice and allowed emotions will go in `app/agent/ghosts/` (one file per ghost from `_template.md`, plus an entry in `ghosts.json`), and the README there says how. The agent returns `{ghostId, emotion, text}` for every reply. The shared emotion list is `contracts/emotions.json`, and a test checks the two stay consistent.
 
 ## Piece 1: Bee and input
 
@@ -130,13 +130,13 @@ Anything the TV does not know shows as plain text, so a missing verb is visible,
 **You own:** `app/agent/` (`prompts.py`, new `ghosts.py`, `tools/ghost.py`, `tools/polly.py`, tests).
 
 **Do:**
-1. A router agent that picks one of three original ghosts from the question (a Victorian gossip, a failed magician, an afterlife middle manager). Load each ghost's personality, life history, grudges, emotions and voice from `app/agent/ghosts/`, and reply as `{ghostId, emotion, text}` with text of 25 words or fewer. Read `app/agent/ghosts/README.md` first, and edit the ghost files to make the characters funnier.
+1. A router agent that picks the right ghost from the question. The ghosts are not chosen yet, so build it against the registry in `app/agent/ghosts/` and test it with a fake ghost. Load each ghost's personality, life history, grudges, emotions and voice from there, and reply as `{ghostId, emotion, text}` with text of 25 words or fewer. Read `app/agent/ghosts/README.md` first.
 2. AgentCore Memory for grudges and who said what (`app/agent/memory/`).
 3. For each reply: `device_send("firetv-1", "ghost", ...)` for the visual, then Polly with one voice per ghost, save to S3, and `device_send("firetv-1", "speak", {audioUrl})`.
 4. Call `possess_remote` and `consent` through Gateway for the possession beat.
 5. Keep pre-written filler lines so no wait is ever silent.
 
-**Done when:** a test prompt "Spirits, who's haunting this room?" queues `ghost` and `speak` commands for at least two ghosts. Tests use fakes, no AWS calls.
+**Done when:** a test prompt "Spirits, who's haunting this room?" queues `ghost` and `speak` commands for at least two (fake) ghosts. Tests use fakes, no AWS calls.
 
 ## Piece 4: Fire TV app harness
 
@@ -160,7 +160,7 @@ Anything the TV does not know shows as plain text, so a missing verb is visible,
 **You own:** new files `devices/vega/app/src/Ghost.tsx` and `audio.ts`, `web/dashboard/ghosts/` (art), and the matching ghost drawing in `web/dashboard/ghost.js` for the browser twin.
 
 **Do:**
-1. Make the character art for three ghosts and a ghost-radar frame, before the event, with no image generation live. Pieces 3 and 4 need the `imageUrl`s early, so push placeholder art first.
+1. Make placeholder art for one example ghost and a ghost-radar frame now, and real art once the ghosts are chosen, before the event, with no image generation live. Pieces 3 and 4 need the `imageUrl`s early, so push placeholder art first.
 2. Render the ghost states (`appear`, `talk`, `idle`, `leave`) with React Native's built-in `Animated`, and show each `emotion` with its accent colour, motion and face from `contracts/emotions.json`. You own that file, so tune the values as you build.
 3. Play the `speak` audio URL in the Vega app. **Test this first,** because it is not yet verified. If the Vega app cannot play audio, use the browser twin or a laptop speaker and say so.
 4. Stretch: mouth movement timed by Polly.

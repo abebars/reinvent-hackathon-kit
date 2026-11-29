@@ -1,32 +1,4 @@
 {
-  "note": "The registry the agent reads. Each ghost has a character file with the same id. `allowedEmotions` must come from contracts/emotions.json (a test checks it). Polly voices are starting suggestions: check them in the Polly console.",
-  "ghosts": [
-    {
-      "id": "gossip",
-      "name": "Lady Hortensia Pemberton-Vale",
-      "title": "The Victorian Gossip",
-      "imageUrl": "/ghosts/gossip.png",
-      "voice": { "provider": "polly", "voiceId": "Amy", "engine": "neural" },
-      "defaultEmotion": "smug",
-      "allowedEmotions": ["neutral", "delighted", "smug", "indignant", "sulking", "flustered"]
-    },
-    {
-      "id": "magician",
-      "name": "The Great Bartholomew Quill",
-      "title": "The Failed Magician",
-      "imageUrl": "/ghosts/magician.png",
-      "voice": { "provider": "polly", "voiceId": "Brian", "engine": "neural" },
-      "defaultEmotion": "smug",
-      "allowedEmotions": ["neutral", "delighted", "smug", "indignant", "sulking", "flustered"]
-    },
-    {
-      "id": "manager",
-      "name": "Derek Pruitt",
-      "title": "Deputy Assistant Regional Manager of the Afterlife",
-      "imageUrl": "/ghosts/manager.png",
-      "voice": { "provider": "polly", "voiceId": "Matthew", "engine": "neural" },
-      "defaultEmotion": "weary",
-      "allowedEmotions": ["neutral", "delighted", "indignant", "flustered", "weary", "scheming"]
-    }
-  ]
+  "note": "The registry the agent reads. No ghosts are chosen yet: add them here later, one entry per ghost, with a character file of the same id (start from _template.md). `allowedEmotions` must come from contracts/emotions.json (a test checks it). See README.md for the entry format.",
+  "ghosts": []
 }

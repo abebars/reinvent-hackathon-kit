@@ -3,8 +3,8 @@
   "deviceId": "firetv-1",
   "action": "speak",
   "params": {
-    "ghostId": "gossip",
-    "audioUrl": "https://example.invalid/audio/gossip-001.mp3"
+    "ghostId": "example-ghost",
+    "audioUrl": "https://example.invalid/audio/example-ghost-001.mp3"
   },
   "ts": 1796000000100
 }
