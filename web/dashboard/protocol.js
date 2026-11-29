@@ -20,7 +20,7 @@
   var GHOST_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
   var ASSET_URL = /^(https?:\/\/|\/)/;
   var HTTP_URL = /^https?:\/\//;
-  var AUDIO_URL_MAX = 3000; // S3 presigned URLs signed with role credentials carry a session token: ~1300+ chars
+  var AUDIO_URL_MAX = 4096;
   var LOCALE = /^[a-z]{2,3}-[A-Z]{2}$/;
 
   function isObject(v) { return typeof v === 'object' && v !== null && !Array.isArray(v); }

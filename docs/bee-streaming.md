@@ -14,9 +14,9 @@ npm install -g @beeai/cli && bee login        # once, off camera
 make bee-stream                               # or: API_URL=<ApiUrl> ./scripts/bee-stream.sh
 ```
 
-`scripts/bee-stream.sh` runs `bee stream --types new-utterance --json --webhook-endpoint "$API_URL/events"` and restarts it the moment it exits, because Bee delivers at most once and lines spoken while disconnected are lost. `QUIET=1` hides the transcript in the terminal (the screen is livestreamed). Ctrl-C stops it.
+`scripts/bee-stream.sh` runs `bee stream --types new-utterance --json | scripts/bee_forward.py "$API_URL"` (each JSON line becomes one `POST /events`) and restarts it the moment it exits, because Bee delivers at most once and lines spoken while disconnected are lost. `QUIET=1` hides the transcript in the terminal (the screen is livestreamed). Ctrl-C stops it.
 
-If the webhook wraps the event (`{"type":"new-utterance","data":{...}}`) that works too. If Bee's default webhook body turns out to differ, set `--webhook-body` to send the event JSON as is.
+If the webhook wraps the event (`{"type":"new-utterance","data":{...}}`) that works too. Newer Bee CLIs refuse `--webhook-endpoint` without a `--webhook-body` template ("--webhook-body is required"), so we pipe `--json` through `bee_forward.py` instead. Any line it can't read is printed as "skipped", so the real shape shows up on screen.
 
 ```
 Bee wearable -> phone app -> Bee cloud -> bee stream (laptop) --webhook--> API Gateway POST /events
@@ -34,3 +34,9 @@ Every line with "ghost" or "spirits" in it wakes the ghosts, wherever the word i
 
 ## Later option: no laptop at all
 A small always-on consumer (Fargate task, not Lambda) reads `GET /v1/stream` with a Bee token and posts to `/events`. Not worth building today: the token issuance for servers isn't documented and the laptop path does the same thing.
+
+## Noisy room
+The Bee hears everyone. Two filters in `bee_forward.py` drop lines before they reach AWS:
+- `make bee-stream BEE_KEYWORDS=demo` forwards only lines with a séance cue word or "ghost"/"spirits". Or list your own: `BEE_KEYWORDS="call upon,remote"`.
+- `make bee-stream BEE_SPEAKER=<label>` forwards only one speaker. Every line prints its speaker label in `[...]`, so say a line, read your label, then restart with it. Only use this if the label stays the same across lines.
+Dropped lines print as `dropped (...)`, so you can see the filter working. Also: wear the Bee high on your chest, face the crowd, and say cue lines slowly and a bit louder than normal.

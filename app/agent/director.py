@@ -28,6 +28,7 @@ def plan_turn(payload: dict, prompt: object, actor_id: str, stage: Stage) -> Tur
     utterance, kind = parse_prompt(payload)
     utterance = utterance or (prompt if isinstance(prompt, str) else "")
     stage.actor_id = actor_id
+    stage.begin_turn()
     window = stage.state.reply_window(actor_id)
     asker = window["ghostId"] if window else None
     # The handler decides when a line answers a ghost (it has the timeline), so its word wins: a line it woke with a

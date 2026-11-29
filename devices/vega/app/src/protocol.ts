@@ -59,7 +59,7 @@ const GHOST_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const ASSET_URL = /^(https?:\/\/|\/)/;
 const HTTP_URL = /^https?:\/\//;
 /** S3 presigned URLs signed with role credentials carry a session token: ~1300+ chars. */
-export const AUDIO_URL_MAX = 3000;
+export const AUDIO_URL_MAX = 4096;
 const LOCALE = /^[a-z]{2,3}-[A-Z]{2}$/;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);

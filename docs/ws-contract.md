@@ -52,7 +52,7 @@ The code files are tested against the same samples, and a test checks that `prot
 | `action` | string | What to do. One of the actions below. |
 | `params` | object | The details for that action. |
 
-**Order:** apply messages in order of `ts`, then `seq`, then `id`. **Stale messages:** drop a message whose `ts` is more than 2 minutes older than the TV's clock when it arrives. The queue hands each message over once, so a poll after the socket was down can deliver old lines, and replaying them would restart a finished scene. **Unknown things:** ignore an unknown `action`, an unknown param, a bad `v` or invalid JSON, log it, and carry on. Never crash. A frame is at most 4 KB.
+**Order:** apply messages in order of `ts`, then `seq`, then `id`. **Stale messages:** drop a message whose `ts` is more than 2 minutes older than the TV's clock when it arrives. The queue hands each message over once, so a poll after the socket was down can deliver old lines, and replaying them would restart a finished scene. **Unknown things:** ignore an unknown `action`, an unknown param, a bad `v` or invalid JSON, log it, and carry on. Never crash. A frame is at most 8 KB.
 
 ## The actions
 
@@ -68,7 +68,7 @@ The code files are tested against the same samples, and a test checks that `prot
 | `name` | string | up to 60 characters. **Required for `appear` and `talk`** |
 | `imageUrl` | string | `https://...` or a path starting with `/`. **Required for `appear` and `talk`** |
 | `text` | string | **Required for `talk`.** 1 to 200 characters, 25 words or fewer |
-| `audioUrl` | string | optional, `https://...`, up to 3000 characters (an S3 presigned URL with a session token is about 1300): the ghost's voice for this line (MP3) |
+| `audioUrl` | string | optional, `https://...`, up to 4096 characters (presigned S3 URLs are long): the ghost's voice for this line (MP3) |
 | `voice` | object | optional hint for a TV that speaks the text itself: `voiceId` (string, such as a Polly voice name), `locale` (like `en-GB`), `rate` and `pitch` (0.5 to 2, where 1 is normal). Use what the device can do and ignore the rest |
 | `asks` | boolean | optional, default false: the ghost asked the presenter a question |
 | `listenMs` | integer 5000 to 120000 | optional, default 45000: how long to show "listening" after an `asks` line |

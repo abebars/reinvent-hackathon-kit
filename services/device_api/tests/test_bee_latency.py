@@ -1,6 +1,7 @@
 """scripts/bee_latency.py must exercise the real Bee handler path and time it (fake API on localhost)."""
 
 import importlib.util
+import json
 import sys
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -92,3 +93,35 @@ def test_no_wake_mode_leaves_the_ghosts_asleep(fake_api, monkeypatch, capsys):
 def test_rejects_a_plain_http_url():
     with pytest.raises(SystemExit):
         bee_latency.post_json("http://example.com/events", {})
+
+
+def _load_forwarder():
+    spec = importlib.util.spec_from_file_location("bee_forward", ROOT / "scripts" / "bee_forward.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_forwarder_posts_bee_json_lines_into_the_real_handler(fake_api):
+    import io
+
+    forwarder = _load_forwarder()
+    lines = [
+        "Streaming events...",  # CLI banner: ignored
+        json.dumps({"type": "new-utterance", "data": {"utterance": {"text": "Ghosts, anyone?"}}}),
+        json.dumps({"utterance": {"text": "just chatter"}, "conversation_uuid": "c1"}),
+        json.dumps({"type": "update-conversation", "data": {}}),  # not an utterance: skipped
+    ]
+    out = io.StringIO()
+    assert forwarder.forward(lines, f"{fake_api}/events", quiet=False, out=out) == 2
+    kinds = [i["kind"] for i in handler._table.items]
+    assert kinds.count("bee.utterance") == 2 and "agent.reply" in kinds
+
+
+def test_noisy_room_filters_keep_only_the_presenter_and_cue_lines():
+    forwarder = _load_forwarder()
+    kw = forwarder.keywords_from_env("demo")
+    assert forwarder.keep("I call upon the ghosts here present", "Me", ["me"], kw) is None
+    assert forwarder.keep("want coffee?", "Me", ["me"], kw) == "no cue word"
+    assert forwarder.keep("Ghosts, hello", "speaker 2", ["me"], kw).startswith("speaker")
+    assert forwarder.keep("anything at all", "", [], []) is None
