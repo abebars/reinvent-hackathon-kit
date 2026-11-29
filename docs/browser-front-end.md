@@ -109,10 +109,10 @@ python scripts/ghost_conductor.py puppet --table <TableName> --device firetv-2
 # page: http://localhost:8080/tv.html?api=<ApiUrl>&device=firetv-2
 ```
 
-And when the agent is deployed, rehearse the whole thing end to end:
+And when the agent is deployed, rehearse the whole thing end to end. The agent always sends to `firetv-1`, so use the default device here (and have your `tv.html` on `firetv-1` if you want to watch it). The conductor only reads the timeline, so it does not steal messages from the page:
 
 ```bash
-python scripts/ghost_conductor.py live --api <ApiUrl> --device firetv-2 --step
+python scripts/ghost_conductor.py live --api <ApiUrl> --step
 ```
 
 ## What today's `tv.html` does not do yet
