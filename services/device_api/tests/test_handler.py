@@ -138,3 +138,118 @@ def test_bee_wake_phrase_wakes_the_agent(fakes, monkeypatch):
 
 def test_non_bee_event_is_unchanged():
     assert handler.from_bee({"deviceId": "firetv-1", "kind": "remote.press", "data": {"key": "select"}}) is None
+
+
+# ---- Ghost Channels scenes (docs/demo-scenes.md) ------------------------------------------------
+
+
+def bee(text):
+    return {"type": "new-utterance", "data": {"utterance": {"text": text}, "conversation_uuid": "c9"}}
+
+
+def ghost_line(ts, asks, sk=None):
+    return {
+        "pk": "timeline",
+        "sk": sk or f"{ts:013d}#g",
+        "kind": "command.ghost",
+        "ts": ts,
+        "data": {"ghostId": "g1", "asks": asks},
+    }
+
+
+def record_agent(monkeypatch):
+    calls = []
+
+    def fake(prompt, actor_id, session_id=None):
+        calls.append({"prompt": prompt, "session": session_id})
+        return "boo"
+
+    monkeypatch.setattr(handler, "ask_agent", fake)
+    return calls
+
+
+def test_ghosts_wake_word_matches_the_presenter_lines(fakes, monkeypatch):
+    calls = record_agent(monkeypatch)
+    for line in [
+        "I call upon the ghosts here present.",
+        "Introduce yourself, ghosts.",
+        "Ghosts, what is the winner of this team going to spend their money on?",
+    ]:
+        handler.post_event(bee(line))
+    assert len(calls) == 3
+
+
+def test_bee_lines_share_one_demo_session(fakes, monkeypatch):
+    calls = record_agent(monkeypatch)
+    handler.post_event(bee("Ghosts, anyone here?"))
+    handler.post_event(bee("Spirits, are you there?"))
+    assert calls[0]["session"] == calls[1]["session"] == handler.DEMO_SESSION_ID
+    assert len(handler.DEMO_SESSION_ID) >= 33  # AgentCore's minimum session id length
+
+
+def test_reply_window_wakes_the_answer_without_a_wake_word(fakes, monkeypatch):
+    table, _ = fakes
+    calls = record_agent(monkeypatch)
+    table.items.append(ghost_line(handler._now_ms() - 5_000, asks=True))
+    handler.post_event(bee("A very large team dinner."))
+    assert len(calls) == 1
+    assert "answered the ghost" in calls[0]["prompt"]
+    assert table.items[1]["data"]["woke"] is True
+
+
+def test_reply_window_is_used_once(fakes, monkeypatch):
+    table, _ = fakes
+    calls = record_agent(monkeypatch)
+    table.items.append(ghost_line(handler._now_ms() - 5_000, asks=True))
+    handler.post_event(bee("A very large team dinner."))
+    handler.post_event(bee("pass me the charger"))  # chatter after the answer: stored only
+    assert len(calls) == 1
+
+
+def test_reply_window_closed_when_ghost_did_not_ask_or_too_old(fakes, monkeypatch):
+    table, _ = fakes
+    calls = record_agent(monkeypatch)
+    now = handler._now_ms()
+    table.items.append(ghost_line(now - 5_000, asks=False))
+    handler.post_event(bee("nice one"))
+    table.items.clear()
+    table.items.append(ghost_line(now - (handler.REPLY_WINDOW_SECONDS + 5) * 1000, asks=True))
+    handler.post_event(bee("sorry, what?"))
+    assert calls == []
+
+
+def test_async_agent_returns_at_once_and_runs_in_the_background(fakes, monkeypatch):
+    table, _ = fakes
+    invoked = []
+
+    class FakeLambda:
+        def invoke(self, **kwargs):
+            invoked.append(kwargs)
+
+    monkeypatch.setattr(handler, "SELF_FUNCTION_NAME", "device-api")
+    monkeypatch.setattr(handler, "_lambda_client", FakeLambda())
+    monkeypatch.setattr(handler, "ask_agent", lambda *a, **k: pytest.fail("agent must not run inside the request"))
+    resp = handler.handler(http("POST /events", bee("Introduce yourself, ghosts.")), None)
+    body = json.loads(resp["body"])
+    assert resp["statusCode"] == 202 and body["queued"] is True and body["reply"] is None
+    assert invoked[0]["InvocationType"] == "Event"
+    job = json.loads(invoked[0]["Payload"])["asyncAsk"]
+    assert job["sessionId"] == handler.DEMO_SESSION_ID
+
+    calls = record_agent(monkeypatch)
+    assert handler.handler({"asyncAsk": job}, None) == {"ok": True}
+    assert calls[0]["prompt"] == job["prompt"]
+    assert table.items[-1]["kind"] == "agent.reply"
+
+
+def test_async_agent_failure_lands_on_the_timeline(fakes, monkeypatch):
+    table, _ = fakes
+
+    def boom(*a, **k):
+        raise RuntimeError("model said no")
+
+    monkeypatch.setattr(handler, "ask_agent", boom)
+    with pytest.raises(RuntimeError):
+        handler.handler({"asyncAsk": {"prompt": "p", "actorId": "bee-1", "sessionId": "s"}}, None)
+    assert table.items[-1]["kind"] == "agent.error"
+    assert table.items[-1]["data"]["message"] == "model said no"

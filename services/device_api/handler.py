@@ -158,14 +158,54 @@ def extract_text(raw: str) -> str:
 
 
 BEE_DEVICE_ID = os.environ.get("BEE_DEVICE_ID", "bee-1")
-WAKE_PHRASE = os.environ.get("WAKE_PHRASE", "spirits").lower()
+# Comma-separated. "ghost" matches the presenter's lines in docs/demo-scenes.md ("ghosts"); "spirits" the fallback page.
+WAKE_PHRASES = [w.strip().lower() for w in os.environ.get("WAKE_PHRASE", "ghost,spirits").split(",") if w.strip()]
+# After a ghost asks the presenter something (a `ghost` command with asks=true), the next Bee line wakes the
+# agent without a wake word, once, within this many seconds (scenes 4 and 6 in docs/demo-scenes.md).
+REPLY_WINDOW_SECONDS = int(os.environ.get("REPLY_WINDOW_SECONDS", "45"))
+# One agent session for every Bee line, so AgentCore Memory and the conversation carry across the whole demo.
+DEMO_SESSION_ID = os.environ.get("DEMO_SESSION_ID", "ghost-channels-demo-session-0000000001")
+# Set by Lambda itself. When present, POST /events hands agent calls to an async copy of this function and
+# returns at once, so a slow multi-ghost reply is not cut off by the 30 s API Gateway limit.
+SELF_FUNCTION_NAME = os.environ.get("AWS_LAMBDA_FUNCTION_NAME", "")
+ASYNC_AGENT = os.environ.get("ASYNC_AGENT", "1") == "1"
+
+_lambda_client = None
+
+
+def _lambda():
+    global _lambda_client
+    if _lambda_client is None:
+        _lambda_client = boto3.client("lambda")
+    return _lambda_client
+
+
+def has_wake_phrase(text: str) -> bool:
+    lowered = text.lower()
+    return any(w in lowered for w in WAKE_PHRASES)
+
+
+def reply_window_open(now_ms: int | None = None) -> bool:
+    """True if the newest ghost line asked the presenter something, recently, and no Bee line has answered it yet."""
+    now_ms = now_ms or _now_ms()
+    resp = _tbl().query(KeyConditionExpression=Key("pk").eq("timeline"), ScanIndexForward=False, Limit=30)
+    items = [i for i in resp.get("Items", []) if i.get("pk", "timeline") == "timeline"]
+    for item in sorted(items, key=lambda i: str(i.get("sk", "")), reverse=True):
+        kind = item.get("kind")
+        data = item.get("data") or {}
+        if kind == "bee.utterance" and data.get("woke"):
+            return False  # someone already answered since the last question
+        if kind == "command.ghost":
+            return bool(data.get("asks")) and now_ms - int(item.get("ts", 0)) <= REPLY_WINDOW_SECONDS * 1000
+    return False
 
 
 def from_bee(body: dict) -> dict | None:
     """Turn a raw `bee stream --webhook-endpoint` event into a kit event, or None if it isn't one.
 
     Accepts the event itself ({"utterance": ...}) or wrapped ({"type": "new-utterance", "data": {...}}).
-    Only lines that contain the wake phrase wake the agent; the rest are just stored.
+    Lines with a wake phrase wake the agent. So does the first line after a ghost asked a question (the reply
+    window). Everything else is just stored.
     """
     inner = body.get("data") if isinstance(body.get("data"), dict) and "utterance" in body["data"] else body
     utterance = inner.get("utterance")
@@ -181,24 +221,55 @@ def from_bee(body: dict) -> dict | None:
             "conversationId": inner.get("conversation_uuid"),
         },
     }
-    if WAKE_PHRASE and WAKE_PHRASE in text.lower():
+    out["sessionId"] = DEMO_SESSION_ID
+    if text and has_wake_phrase(text):
         out["askAgent"] = True
         out["prompt"] = f'Someone near the Bee said: "{text}". Answer as the right ghost and show it on firetv-1.'
+    elif text and reply_window_open():
+        out["askAgent"] = True
+        out["prompt"] = (
+            f'The presenter answered the ghost\'s question: "{text}". '
+            "React as that ghost (another ghost may join in) and show it on firetv-1."
+        )
+    if out.get("askAgent"):
+        out["data"]["woke"] = True  # closes the reply window: this line answered it
     return out
+
+
+def run_agent(prompt: str, actor_id: str, session_id: str | None) -> str:
+    """Call the agent and put its reply (or the error) on the timeline."""
+    try:
+        reply = ask_agent(prompt, actor_id=actor_id, session_id=session_id)
+    except Exception as err:  # noqa: BLE001 - surface any failure on the dashboard instead of losing it
+        record_event(actor_id, "agent.error", {"error": type(err).__name__, "message": str(err)[:300]}, source="agent")
+        raise
+    record_event(actor_id, "agent.reply", {"text": reply}, source="agent")
+    return reply
 
 
 def post_event(body: dict) -> dict:
     body = from_bee(body) or body
     item = record_event(body.get("deviceId", ""), body.get("kind", "event"), body.get("data") or {})
     reply = None
+    queued = False
     if body.get("askAgent"):
         prompt = (
             body.get("prompt")
             or f"Device {item['deviceId']} reported {item['kind']}: {json.dumps(body.get('data') or {})}"
         )
-        reply = ask_agent(prompt, actor_id=item["deviceId"])
-        record_event(item["deviceId"], "agent.reply", {"text": reply}, source="agent")
-    return _response(202, {"ok": True, "sk": item["sk"], "reply": reply})
+        session_id = body.get("sessionId")
+        if ASYNC_AGENT and SELF_FUNCTION_NAME:
+            _lambda().invoke(
+                FunctionName=SELF_FUNCTION_NAME,
+                InvocationType="Event",
+                Payload=json.dumps(
+                    {"asyncAsk": {"prompt": prompt, "actorId": item["deviceId"], "sessionId": session_id}}
+                ).encode(),
+            )
+            queued = True
+        else:
+            reply = run_agent(prompt, actor_id=item["deviceId"], session_id=session_id)
+    return _response(202, {"ok": True, "sk": item["sk"], "reply": reply, "queued": queued})
 
 
 def get_events(params: dict) -> dict:
@@ -235,6 +306,12 @@ def post_ask(body: dict) -> dict:
 
 
 def handler(event: dict, context: Any) -> dict:
+    # Our own async copy (from post_event): run the agent with no 30 s API Gateway limit.
+    if "asyncAsk" in event:
+        job = event["asyncAsk"]
+        run_agent(job["prompt"], actor_id=job["actorId"], session_id=job.get("sessionId"))
+        return {"ok": True}
+
     # IoT Core topic rule invokes us with the MQTT payload directly.
     if "routeKey" not in event and "requestContext" not in event:
         device_id = event.pop("deviceId", "unknown")
