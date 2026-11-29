@@ -103,12 +103,13 @@
       steps: [
         { action: 'card', params: {
           title: 'Ghost Channels',
-          items: ['Bee wearable: the ear', 'API Gateway + Lambda: the door', 'AgentCore Runtime + Memory: the ghosts', 'Bedrock: the lines', 'Polly: the voices', 'AgentCore Policy: the rules', 'Fire TV: the stage'],
+          note: 'Live tonight: Bee, API Gateway, Lambda, the TV. Ghost lines: scripted.',
+          items: ['Bee wearable: the ear', 'API Gateway + Lambda: the door', 'AgentCore Runtime + Memory: the ghosts', 'Bedrock: the lines', 'Polly: the voices', 'AgentCore Policy (design): the rules', 'Fire TV: the stage'],
           text: 'Game night where the TV plays back. The ghosts can say anything. They can only do what the rules allow.',
         } },
         talk('lagatha', 'smug', 'Is it over? Splendid. I shall be there shortly.'),
         wait(5000),
-        { action: 'diagram', params: { imageUrl: 'architecture.png', title: 'Under the hood' } },
+        { action: 'diagram', params: { imageUrl: 'architecture.png', title: 'How it fits together', note: 'Live tonight: Bee → API Gateway + Lambda → DynamoDB → this TV. Built in the repo: Strands agent on AgentCore Runtime, Bedrock, Polly. Policy (box 4) is the design: tonight its cards are simulated.' } },
       ],
     },
   ];

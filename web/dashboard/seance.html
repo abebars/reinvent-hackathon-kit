@@ -48,6 +48,7 @@
   #card.ARCH .box { border-color:var(--accent); text-align:left; }
   #card.ARCH .verdict { font-size:7vh; color:var(--accent); }
   #card.DIAGRAM .box { width:90vw; } #card.DIAGRAM img { display:block; max-width:100%; max-height:62vh; margin:0 auto; border-radius:1vh; }
+  #card .note { font-size:2.6vh; color:#FFE08A; margin-top:1.5vh; }
   #card ol { font-size:3.6vh; line-height:1.5; margin:2vh 0; }
   #cursor { position:absolute; width:6vh; height:6vh; display:none; font-size:6vh; line-height:1; filter: drop-shadow(0 0 2vh #FF4D5E); transition: left .25s, top .25s; z-index:5; }
   #cursor::after { content:'👉'; }
@@ -156,7 +157,7 @@
       case 'policy': {
         quiet();
         $('card').className = 'show ' + p.decision;
-        $('card').querySelector('.who').textContent = 'AgentCore Policy · ' + p.tool + '(' + (p.ghostId || '') + ')';
+        $('card').querySelector('.who').textContent = 'AgentCore Policy (preview) · ' + p.tool + '(' + (p.ghostId || '') + ')';
         $('card').querySelector('.verdict').textContent = p.decision === 'DENY' ? 'DENIED' : 'ALLOWED';
         $('card').querySelector('.detail').textContent = p.rule;
         await sleep(P.policyHoldMs(p));
@@ -173,7 +174,7 @@
         var ol = document.createElement('ol');
         p.items.forEach(function (t) { ol.appendChild(Object.assign(document.createElement('li'), { textContent: t })); });
         var line = Object.assign(document.createElement('div'), { textContent: p.text });
-        d.replaceChildren(ol, line);
+        d.replaceChildren(ol, line, Object.assign(document.createElement('div'), { className: 'note', textContent: p.note || '' }));
         return sleep(2500);
       }
       case 'diagram': {
@@ -182,7 +183,8 @@
         $('card').querySelector('.who').textContent = 'Ghost Channels';
         $('card').querySelector('.verdict').textContent = p.title;
         var pic = Object.assign(document.createElement('img'), { src: p.imageUrl, alt: 'Architecture' });
-        $('card').querySelector('.detail').replaceChildren(pic);
+        var cap = Object.assign(document.createElement('div'), { className: 'note', textContent: p.note || '' });
+        $('card').querySelector('.detail').replaceChildren(pic, cap);
         return;
       }
       case 'ghost': {
