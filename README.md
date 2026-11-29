@@ -27,7 +27,7 @@ Build time on the day is **4 hours (12:00 to 4:00 pm PT)**, live on camera, on y
 
 Teams are assigned at Saturday's Meet & Greet. Do this the same evening.
 
-Prereqs: Python 3.12+, Node 20+, [uv](https://docs.astral.sh/uv/), AWS CLI v2, `jq`, AgentCore CLI (`npm i -g @aws/agentcore`), Kiro, `gitleaks`. Accounts: AWS (signed in with `aws sso login` or a named profile, with Bedrock model access), GitHub, and an **Amazon Developer account** (sign in once at developer.amazon.com and accept the developer agreement).
+Prereqs: Python 3.12+, Node 20+, [uv](https://docs.astral.sh/uv/), AWS CLI v2, `jq`, AgentCore CLI (`npm i -g @aws/agentcore`), Kiro, `gitleaks`. Accounts: AWS (signed in with `aws login`, AWS CLI 2.32.0+, with Bedrock model access; `make doctor` checks your IAM permissions), GitHub, and an **Amazon Developer account** (sign in once at developer.amazon.com and accept the developer agreement).
 
 ```bash
 git clone <repo> && cd reinvent-hackathon-kit
