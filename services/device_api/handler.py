@@ -161,10 +161,12 @@ def post_event(body: dict) -> dict:
     item = record_event(body.get("deviceId", ""), body.get("kind", "event"), body.get("data") or {})
     reply = None
     if body.get("askAgent"):
-        prompt = (
-            body.get("prompt")
-            or f"Device {item['deviceId']} reported {item['kind']}: {json.dumps(body.get('data') or {})}"
-        )
+        device = item["deviceId"]
+        if body.get("prompt"):
+            # Without this the model guesses device ids from its tool docstring examples.
+            prompt = f'Device {device} says: "{body["prompt"]}". Act on device_id "{device}" unless told otherwise.'
+        else:
+            prompt = f"Device {device} reported {item['kind']}: {json.dumps(body.get('data') or {})}"
         reply = ask_agent(prompt, actor_id=item["deviceId"])
         record_event(item["deviceId"], "agent.reply", {"text": reply}, source="agent")
     return _response(202, {"ok": True, "sk": item["sk"], "reply": reply})

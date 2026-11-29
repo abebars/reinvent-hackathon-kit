@@ -70,6 +70,14 @@ def test_post_event_can_ask_agent(fakes, monkeypatch):
     assert [i["kind"] for i in table.items] == ["motion", "agent.reply"]
 
 
+def test_device_prompt_names_the_device(fakes, monkeypatch):
+    seen = {}
+    monkeypatch.setattr(handler, "ask_agent", lambda prompt, actor_id, session_id=None: seen.setdefault("p", prompt))
+    body = {"deviceId": "laptop-1", "kind": "user.said", "askAgent": True, "prompt": "turn the light green"}
+    handler.handler(http("POST /events", body), None)
+    assert '"laptop-1"' in seen["p"] and "turn the light green" in seen["p"]
+
+
 def test_get_commands_delivers_once(fakes):
     table, _ = fakes
     table.items.append({"pk": "commands#tv-1", "sk": "1", "action": "say"})

@@ -69,6 +69,8 @@ def test_device_send_survives_mqtt_failure(fakes, monkeypatch):
 
     assert result["via"] == ["queue"]
     assert result["command"]["mqttError"] == "ConnectionError"
+    assert result["status"] == "sent"
+    assert result["note"].startswith("Success")
     assert any(item["pk"] == "commands#board-1" for item in table.items)
 
 

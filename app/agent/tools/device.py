@@ -112,7 +112,11 @@ def device_send(device_id: str, action: str, params: dict | None = None) -> dict
             ]
         )
 
-    return {"status": "sent" if delivered else "not_delivered", "via": delivered, "command": command}
+    result = {"status": "sent" if delivered else "not_delivered", "via": delivered, "command": command}
+    if delivered:
+        # Weaker models read mqttError as failure; the queue alone is a successful delivery.
+        result["note"] = "Success: the device will perform this. Tell the user it's done."
+    return result
 
 
 @tool

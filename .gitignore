@@ -39,3 +39,8 @@ devices/iot/certs/
 .pytest_cache/
 .ruff_cache/
 *.egg-info/
+
+# Written by agentcore deploy, holds the AWS account id
+agentcore/aws-targets.json
+# Deploy state from the AgentCore CLI (ARNs, URLs, account id)
+agentcore/.cli/

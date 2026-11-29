@@ -1,0 +1,13 @@
+# Default gitleaks rules, minus gitignored build output (vendored deps trip generic-api-key).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "gitignored build and dependency folders"
+paths = [
+  '''(^|/)agentcore/\.cache/''',
+  '''(^|/)cdk\.out/''',
+  '''(^|/)node_modules/''',
+  '''(^|/)\.venv/''',
+  '''(^|/)dist/''',
+]
