@@ -107,6 +107,8 @@
           text: 'Game night where the TV plays back. The ghosts can say anything. They can only do what the rules allow.',
         } },
         talk('lagatha', 'smug', 'Is it over? Splendid. I shall be there shortly.'),
+        wait(5000),
+        { action: 'diagram', params: { imageUrl: 'architecture.png', title: 'Under the hood' } },
       ],
     },
   ];
