@@ -1,4 +1,4 @@
-.PHONY: doctor setup test lint secrets smoke dev deploy synth addons
+.PHONY: doctor setup test lint secrets smoke dev deploy synth addons vega-config vega-test
 
 PY ?= python3
 API ?= $(shell jq -r '.. | .ApiUrl? // empty' agentcore/.cli/deployed-state.json 2>/dev/null | head -1)
@@ -14,6 +14,7 @@ setup: ## install everything for local work
 test: ## all unit tests (no AWS calls)
 	cd app/agent && $(PY) -m pytest -q tests
 	$(PY) -m pytest -q services/device_api/tests devices/tests
+	node --test devices/vega/app/src/__tests__/*.test.ts
 
 lint:
 	ruff check . && ruff format --check .
@@ -36,3 +37,12 @@ smoke: ## end-to-end check against the deployed API: make smoke API=https://...
 
 addons: ## install third-party Kiro skills (not committed, see docs/KIRO_ADDONS.md)
 	./scripts/install_kiro_addons.sh
+
+vega-test: ## Fire TV app logic tests (plain Node, no Vega SDK needed)
+	node --test devices/vega/app/src/__tests__/*.test.ts
+
+vega-config: ## write the deployed API URL into the Fire TV app: make vega-config [API=https://...]
+	@test -n "$(API)" || { echo "no API URL: deploy first or pass API=https://..."; exit 1; }
+	@case "$(API)" in https://*) ;; *) echo "API must be https://"; exit 1;; esac
+	sed -i.bak -E "s#^export const HACKKIT_API_URL = .*#export const HACKKIT_API_URL = '$(API)';#" devices/vega/app/src/config.ts && rm -f devices/vega/app/src/config.ts.bak
+	@echo "Fire TV app now points at $(API)"

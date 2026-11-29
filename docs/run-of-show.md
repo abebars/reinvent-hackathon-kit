@@ -1,5 +1,7 @@
 # Run of show: 4 hours, 12:00 to 4:00 pm PT
 
+> Check the times at check-in. AWS's public page (Builder Center, Nov 2026) says hacking runs 12:30 to 4:15 pm PT, judging at 5:00 and winners at 5:30. If that holds, shift every block below by 30 minutes and keep the same lengths.
+
 Build time is 4 hours, and screens are livestreamed the whole time. Every block below has an end time and a "done when". If a block runs late, cut scope. Never cut the freeze or the rehearsal.
 
 Before you touch a laptop, read `docs/on-camera.md`.

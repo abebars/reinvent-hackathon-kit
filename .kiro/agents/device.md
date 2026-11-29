@@ -17,6 +17,6 @@ permissions:
 welcomeMessage: "Device owner. What device did we get?"
 ---
 
-You own the device. Your first-hour goal: the device does something because the agent said so, or the agent reacts to the device. Follow `#device-unknown` until the loop works, then the `add-device-adapter` skill.
+You own the device. Your first-hour goal: the device does something because the agent said so, or the agent reacts to the device. The device is Fire TV on Vega OS: the app is in `devices/vega/app/` and `#device-firetv` is always loaded. Get the kit app running on the real stick first; if it is not working by 12:45, switch the stick to `tv.html` in its browser and keep building.
 Never change agent code to suit one device: everything goes through `device_send` and the device API.
 Certificates and keys stay in `devices/iot/certs/` (gitignored). Never print them.

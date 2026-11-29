@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hack Kit TV</title>
+<!--
+  Browser twin of devices/vega/app. Same commands, same look, no Vega SDK needed.
+  Use it to: preview the TV screen on any laptop (Windows too), or as the fallback on the
+  Fire TV itself (open <dashboard URL>/tv.html in the Silk browser).
+  Keys: Enter = select (asks the agent), Space = play/pause, arrows = d-pad.
+  Only one screen should poll a deviceId: /commands delivers each command once.
+  Override: tv.html?api=<ApiUrl>&device=firetv-1
+-->
+<style>
+  :root { --bg:#0B1020; --accent:#FF9900; }
+  * { box-sizing: border-box; }
+  html, body { height:100%; margin:0; }
+  body { background:var(--bg); color:#fff; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+         padding: 5vh 5vw; display:flex; flex-direction:column; transition: background .4s; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:24px; }
+  #title { font-size: 5.2vh; font-weight:700; color:var(--accent); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #status { font-size: 2.6vh; color:#C8CCD8; white-space:nowrap; }
+  main { flex:1; display:flex; align-items:center; gap:4vw; min-height:0; }
+  #image { max-width: 40vw; max-height: 60vh; border-radius: 16px; display:none; }
+  #body { font-size: 6vh; line-height:1.25; font-weight:600; }
+  ol { margin: 2vh 0 0; padding-left: 1.4em; font-size: 3.8vh; line-height:1.4; color:#E6E8EF; }
+  ol li::marker { color: var(--accent); }
+  footer { font-size: 2.4vh; color:#8A90A2; }
+</style>
+</head>
+<body>
+<header><div id="title">📺 Hack Kit TV</div><div id="status">◌ connecting</div></header>
+<main>
+  <img id="image" alt="">
+  <div><div id="body">Waiting for the agent. Press Enter to talk to it.</div><ol id="items"></ol></div>
+</main>
+<footer id="footer">Press Enter to ask the agent</footer>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const device = params.get('device') || 'firetv-1';
+  let api = params.get('api');
+  if (!api) { try { api = (await (await fetch('config.json', { cache: 'no-store' })).json()).apiUrl; } catch (_) {} }
+  if (!api) { $('body').textContent = 'No API URL. Open with ?api=<ApiUrl output>'; $('status').textContent = '○ offline'; return; }
+  api = api.replace(/\/+$/, '');
+
+  // Mirrors applyCommand() in devices/vega/app/src/hackkit.ts. Keep the two in step.
+  const COLOR = /^#[0-9a-fA-F]{3,8}$|^[a-zA-Z]{3,20}$/;
+  const s = v => (v === undefined || v === null ? '' : String(v));
+  const screen = { title: 'Hack Kit TV', emoji: '📺', updatedAt: 0 };
+  function render(p, action) {
+    switch (action) {
+      case 'say': if (p.text) $('body').textContent = s(p.text); break;
+      case 'show':
+        if (p.title) screen.title = s(p.title);
+        if (p.emoji) screen.emoji = s(p.emoji);
+        if (p.text ?? p.body) $('body').textContent = s(p.text ?? p.body);
+        const img = s(p.imageUrl ?? p.image);
+        $('image').style.display = img ? 'block' : 'none'; if (img) $('image').src = img;
+        $('items').replaceChildren(...(Array.isArray(p.items) ? p.items.slice(0, 8) : [])
+          .map(t => Object.assign(document.createElement('li'), { textContent: s(t) })));
+        break;
+      case 'theme': case 'led': {
+        const bg = s(p.background ?? p.color).trim(), ac = s(p.accent).trim();
+        if (COLOR.test(bg)) document.documentElement.style.setProperty('--bg', bg);
+        if (COLOR.test(ac)) document.documentElement.style.setProperty('--accent', ac);
+        break;
+      }
+      case 'clear': location.reload(); return;
+      default: $('body').textContent = `${action}: ${JSON.stringify(p)}`;
+    }
+    $('title').textContent = `${screen.emoji} ${screen.title}`;
+    screen.updatedAt = Date.now();
+  }
+
+  let thinking = false;
+  const status = st => { $('status').textContent = ({ live: '● live', offline: '○ offline', thinking: '◐ thinking…' })[st]; };
+
+  async function poll() {
+    try {
+      const res = await fetch(`${api}/commands?deviceId=${encodeURIComponent(device)}`);
+      if (!res.ok) throw new Error(res.status);
+      const { commands = [] } = await res.json();
+      commands.sort((a, b) => (a.ts || 0) - (b.ts || 0)).forEach(c => render(c.params || {}, c.action));
+      if (!thinking) status('live');
+    } catch (_) { status('offline'); }
+    setTimeout(poll, 1000);
+  }
+  poll();
+
+  const KEYS = { Enter: 'select', ' ': 'playpause', ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+  addEventListener('keyup', async e => {
+    const key = KEYS[e.key]; if (!key || thinking) return;
+    e.preventDefault();
+    $('footer').textContent = `Press Enter to ask the agent  ·  last key: ${key}`;
+    const ask = key === 'select' || key === 'playpause';
+    const body = { deviceId: device, kind: 'remote.press', data: { key }, askAgent: ask };
+    if (ask) body.prompt = `The viewer pressed ${key} on the Fire TV remote. Respond by calling device_send for ${device} with action "show" (title, text, emoji).`;
+    if (ask) { thinking = true; status('thinking'); }
+    try {
+      const res = await fetch(`${api}/events`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const { reply } = await res.json();
+      if (ask && reply && Date.now() - screen.updatedAt > 1500) $('body').textContent = reply;
+      status('live');
+    } catch (_) { status('offline'); }
+    thinking = false;
+  });
+})();
+</script>
+</body>
+</html>
