@@ -2,18 +2,28 @@
 
 One HTTP API (API Gateway) in front of one Lambda (`services/device_api/handler.py`), plus an MQTT topic. Piece 2 owns this. If the code and this page disagree, the code wins: tell piece 2.
 
-## Base URL
+## The live URLs (team stack `AgentCore-hackkit-default`, us-east-1)
 
-The URL is not written in the repo, because the API has no auth. Get it with any of these:
+**Base URL: `https://1aqpi6hisg.execute-api.us-east-1.amazonaws.com`**
+
+| Call this | To |
+|---|---|
+| `POST https://1aqpi6hisg.execute-api.us-east-1.amazonaws.com/events` | send a presenter line or any device event |
+| `GET https://1aqpi6hisg.execute-api.us-east-1.amazonaws.com/events` | read the timeline |
+| `GET https://1aqpi6hisg.execute-api.us-east-1.amazonaws.com/commands?deviceId=firetv-1` | collect the TV's messages (test with `firetv-2`) |
+| `POST https://1aqpi6hisg.execute-api.us-east-1.amazonaws.com/ask` | ask the agent and wait |
+| Dashboard: `https://dfwcqgitz322r.cloudfront.net` | watch the timeline in a browser |
+
+No stage, no API key. CORS allows any origin for `GET` and `POST` with `content-type`, so a browser page can call it directly.
+
+These stay the same across deploys. They only change if the stack is deleted and created again. If a call fails with DNS or 404 errors, check the current one:
 
 ```bash
-make smoke                 # prints it as the first line
-agentcore status           # the ApiUrl output
 aws cloudformation describe-stacks --stack-name AgentCore-hackkit-default \
   --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text
 ```
 
-It looks like `https://<id>.execute-api.us-east-1.amazonaws.com`. No stage, no API key. CORS allows any origin for `GET` and `POST` with `content-type`, so a browser page can call it directly.
+> **The API has no auth.** Anyone with this URL can send lines that wake the agent and put ghosts on the stage TV. That's fine for today, but once the repo is public, so is the URL. The stack comes down after the event.
 
 ## At a glance
 
@@ -126,8 +136,7 @@ An IoT Core rule passes any message published to `hackkit/events/+` to the same 
 ## Try it
 
 ```bash
-API=$(aws cloudformation describe-stacks --stack-name AgentCore-hackkit-default \
-  --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text)
+API=https://1aqpi6hisg.execute-api.us-east-1.amazonaws.com
 
 # a presenter line, exactly like the Bee (wakes the ghosts: shows on the stage TV)
 curl -s -X POST "$API/events" -H 'content-type: application/json' \
