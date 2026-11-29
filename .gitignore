@@ -42,3 +42,6 @@ devices/iot/certs/
 
 # Claude Code: personal settings stay local
 .claude/settings.local.json
+
+# AgentCore CLI deploy state: holds the AWS account id, never commit
+agentcore/.cli/

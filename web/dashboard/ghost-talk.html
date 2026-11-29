@@ -1,0 +1,431 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ghost Talk</title>
+<!--
+  Ghost Channels TV prototype. Follows docs/demo-scenes.md (six scenes) and the TV commands in
+  docs/ws-contract.md (protocol v1: ghost, theme, nudge_cursor, flicker, policy, clear) with emotions from contracts/emotions.json.
+  The ghosts' setting and jokes follow app/agent/ghosts/context.md (AWS re:Invent).
+
+  Two modes:
+  - Scripted (default): click a scene, or ▶ Play all. Each scene is a list of the exact commands
+    the agent should send, so this page is also the spec for what the agent outputs.
+  - Live: ghost-talk.html?api=<ApiUrl>&device=firetv-2 polls /commands and draws whatever the
+    agent sends. Only one screen should poll a device id.
+  Keys: 1-6 = scene, Enter = play all, Esc = stop. You can also call window.ghostTV.apply(cmd).
+-->
+<style>
+  :root { --bg:#0B1410; --glow:#7CFFB2; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { background: radial-gradient(ellipse at 50% 40%, #13261d 0%, var(--bg) 70%); color:#fff;
+         font-family: system-ui, -apple-system, "Segoe UI", sans-serif; overflow:hidden;
+         display:flex; flex-direction:column; padding:3vh 4vw; }
+  header { display:flex; justify-content:space-between; align-items:center; gap:2vw; }
+  h1 { margin:0; font-size:4vh; color:var(--glow); letter-spacing:.04em; text-shadow:0 0 18px var(--glow); white-space:nowrap; }
+  .controls { display:flex; flex-wrap:wrap; gap:.8vw; justify-content:flex-end; }
+  .controls button { font:inherit; font-size:2vh; font-weight:700; padding:.9vh 1.4vw; border-radius:999px;
+                     border:2px solid var(--glow); background:transparent; color:var(--glow); cursor:pointer; }
+  .controls button.primary { background:var(--glow); color:#0B1410; }
+  .controls button.on { background:#1f4a35; }
+  #presenter { margin:2vh auto 0; max-width:70vw; text-align:center; font-size:3vh; min-height:4.4vh; color:#E6F5EC; }
+  #presenter b { color:var(--glow); }
+  .stage { flex:1; display:flex; justify-content:space-around; align-items:flex-end; gap:3vw; min-height:0; }
+  .ghost { position:relative; width:26vw; display:flex; flex-direction:column; align-items:center; --e:var(--glow);
+           opacity:0; transform:translateY(6vh) scale(.9); transition: opacity .6s, transform .6s, filter .3s; }
+  .ghost.here { opacity:1; transform:none; }
+  .ghost img { width:100%; max-height:52vh; object-fit:contain; transform-origin:50% 90%;
+               animation: float 3.2s ease-in-out infinite; filter: drop-shadow(0 0 1.4vh var(--e)); transition: filter .3s; }
+  #ghary img, #lagatha img { width:122%; max-height:58vh; }
+  .ghost:nth-child(2) img { animation-delay:-1.1s; } .ghost:nth-child(3) img { animation-delay:-2.2s; }
+  .name { font-size:2.8vh; font-weight:700; margin-top:1vh; color:var(--c); display:flex; gap:.6vw; align-items:center; }
+  .mood { font-size:3.2vh; transition: transform .3s; }
+  .bubble { position:absolute; bottom:100%; left:50%; transform:translateX(-50%) scale(.6); opacity:0; z-index:2;
+            width:32vw; padding:2vh 2vw; border-radius:24px; background:#fff; color:#111;
+            font-size:3vh; line-height:1.3; font-weight:600; border:6px solid var(--e);
+            transition: opacity .2s, transform .2s, border-color .3s; pointer-events:none; }
+  .bubble::after { content:""; position:absolute; top:100%; left:50%; margin-left:-14px;
+                   border:14px solid transparent; border-top-color:var(--e); }
+  .stage.speaking .ghost.here:not(.talking) { opacity:.35; filter: grayscale(.6) blur(1px); }
+  .talking .bubble, .asking .bubble { opacity:1; transform:translateX(-50%) scale(1); }
+  .talking img { filter: drop-shadow(0 0 3.5vh var(--e)) brightness(1.1); }
+  .word img { animation: float 3.2s ease-in-out infinite, word .16s ease-out; }
+
+  /* Emotion motions, from contracts/emotions.json */
+  .m-bounce img    { animation: float 3.2s ease-in-out infinite, bounce .5s ease-out 2; }
+  .m-slow-sway img { animation: sway 4s ease-in-out infinite; }
+  .m-shake img     { animation: float 3.2s ease-in-out infinite, shake .12s linear 6; }
+  .m-droop img     { translate: 0 3vh; rotate: -5deg; filter: grayscale(.5) brightness(.8) drop-shadow(0 0 1vh var(--e)); transition: all .6s; animation:none; }
+  .m-flicker img   { animation: float 3.2s ease-in-out infinite, blinkout .14s steps(2) 8; }
+  .m-sink img      { translate: 0 5vh; filter: brightness(.75) drop-shadow(0 0 1vh var(--e)); transition: all .8s; animation:none; }
+  .m-lean-in img   { rotate: 6deg; scale: 1.06; transition: all .4s; }
+  @keyframes float   { 0%,100% { translate:0 0; } 50% { translate:0 -2.2vh; } }
+  @keyframes word    { 0% { scale:1 1; } 40% { scale:1.06 .93; } 100% { scale:1 1; } }
+  @keyframes bounce  { 0%,100% { scale:1; } 50% { scale:1.12; } }
+  @keyframes sway    { 0%,100% { rotate:-4deg; } 50% { rotate:4deg; } }
+  @keyframes shake   { 0%,100% { translate:0 0; } 25% { translate:-1vw 0; } 75% { translate:1vw 0; } }
+  @keyframes blinkout{ 50% { opacity:.25; } }
+
+  /* Lagatha is eventually consistent: on screen early as a faint, syncing ghost. */
+  .ghost.pending { opacity:.22; transform:none; filter: blur(4px) grayscale(.5); }
+  .ghost.pending .name::after { content:" (syncing…)"; font-size:2.2vh; }
+
+  /* asks: true. The ghost waits for the presenter. */
+  #listening { position:fixed; left:50%; bottom:4vh; transform:translateX(-50%); display:none; z-index:3;
+               font-size:3vh; font-weight:700; color:#0B1410; background:var(--glow); padding:1.2vh 2.4vw; border-radius:999px;
+               animation: pulse 1.2s ease-in-out infinite; }
+  #listening.on { display:block; }
+  @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(124,255,178,.7); } 50% { box-shadow:0 0 0 2vh rgba(124,255,178,0); } }
+
+  /* flicker and nudge_cursor */
+  body.haunt { animation: flicker .18s steps(2) infinite; }
+  @keyframes flicker { 50% { background:#1d3a2c; } }
+  #cursor { position:fixed; top:50%; left:50%; width:16vw; height:8vh; margin:-4vh 0 0 -8vw; border-radius:18px; z-index:2;
+            border:6px solid #fff; box-shadow:0 0 40px 10px var(--glow); display:none; transition: transform .35s ease-in-out; }
+  #cursor.on { display:block; }
+  #mode { position:fixed; right:2vw; bottom:1.5vh; font-size:1.8vh; color:#6E8F7D; }
+  /* policy: the AgentCore Policy decision card */
+  #policy { position:fixed; top:16vh; left:50%; transform:translateX(-50%); z-index:5; display:none; min-width:46vw;
+            padding:3vh 3vw; border-radius:20px; background:#111; border:6px solid; text-align:center; }
+  #policy.on { display:block; animation: pop .4s ease-out; } #policy.deny { border-color:#EF476F; } #policy.allow { border-color:#06D6A0; }
+  #policy .decision { font-size:4vh; font-weight:900; } #policy.deny .decision { color:#EF476F; } #policy.allow .decision { color:#06D6A0; }
+  #policy .tool { font-family:ui-monospace, monospace; font-size:3vh; margin-top:1vh; } #policy .rule { font-size:2.8vh; margin-top:1.5vh; }
+  #policy .req { font-size:1.8vh; color:#8A90A2; margin-top:1.5vh; }
+  @keyframes pop { from { transform:translateX(-50%) scale(.7); opacity:0; } to { transform:translateX(-50%); opacity:1; } }
+  #start { position:fixed; inset:0; z-index:9; display:none; flex-direction:column; align-items:center; justify-content:center; gap:2vh;
+           background:#0B1410; color:var(--glow); font-size:5vh; text-shadow:0 0 20px var(--glow); }
+  #start div { font-size:16vh; animation: float 3s ease-in-out infinite; } #start span { font-size:3vh; color:#C8E6D4; animation: pulse 1.4s infinite; }
+  #start.on { display:flex; }
+</style>
+</head>
+<body>
+<header>
+  <h1>👻 GHOST CHANNELS</h1>
+  <div class="controls" id="controls">
+    <button data-scene="summon">1 Summon</button><button data-scene="introduce">2 Introduce</button>
+    <button data-scene="question">3 Question</button><button data-scene="answer">4 Answer</button>
+    <button data-scene="question2">5 Question 2</button><button data-scene="decline">6 Decline</button>
+    <button class="primary" id="playall">▶ Play all</button><button id="stop">■ Stop</button>
+  </div>
+</header>
+<div id="presenter">Press ▶ Play all, or pick a scene</div>
+<div class="stage" id="stage">
+  <div class="ghost" id="boo-launch" style="--c:#FF9900"><div class="bubble"></div><img src="ghosts/boo-launch.png" alt="Boo-Launch"><div class="name"><span class="label">Boo-Launch</span> <span class="mood"></span></div></div>
+  <div class="ghost" id="lagatha"    style="--c:#A58BFF"><div class="bubble"></div><img src="ghosts/lagatha.png" alt="Lagatha"><div class="name"><span class="label">Lagatha</span> <span class="mood"></span></div></div>
+  <div class="ghost" id="ghary"      style="--c:#B8FF5C"><div class="bubble"></div><img src="ghosts/ghary.png" alt="Ghary"><div class="name"><span class="label">Ghary</span> <span class="mood"></span></div></div>
+</div>
+<div id="listening">👂 Listening for the presenter…</div>
+<div id="cursor"></div>
+<div id="policy"><div class="decision"></div><div class="tool"></div><div class="rule"></div><div class="req"></div></div>
+<div id="mode">scripted</div>
+<div id="start"><div>👻</div><b>Ghost Channels</b><span>Press OK to begin</span></div>
+<script>
+
+  // ---- Fire TV limits, for testing on a laptop (tvtest/simulator.html sets these):
+  //   ?sim=notts      the TV has no text-to-speech (Silk probably doesn't), so only audioUrl or the timer
+  //   ?sim=autoplay   sound is blocked until the first remote press, like a TV browser
+  //   ?audio=polly    scripted lines play the real Polly MP3s from tvtest/audio/
+  //   ?start=1        show "Press OK to start" first (unlocks sound on the real TV)
+  const Q = new URLSearchParams(location.search);
+  const SIM = new Set((Q.get('sim') || '').split(',').filter(Boolean));
+  const TTS = !SIM.has('notts') && 'speechSynthesis' in window;
+  const POLLY_SCRIPT = Q.get('audio') === 'polly';
+  let soundUnlocked = !SIM.has('autoplay');
+  if (!soundUnlocked) {
+    const realPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () {
+      return soundUnlocked ? realPlay.call(this) : Promise.reject(new DOMException('blocked until a press', 'NotAllowedError'));
+    };
+  }
+  ['keydown', 'click'].forEach(t => addEventListener(t, () => { soundUnlocked = true; }, true));
+
+  // Ghost Channels TV, protocol v1 (docs/ws-contract.md). Same rules as devices/vega/app/src/protocol.ts:
+  // dedupe by id, order by ts/seq/id, ignore v > 1 and unknown actions, talk lines play one at a time.
+
+  // ---- Emotions: contracts/emotions.json (accent, motion, emoji) plus the face frame to show.
+  const EMOTIONS = {
+    neutral:   { accent: '#9AA5B1', motion: 'float',     emoji: '👻', frame: null },
+    delighted: { accent: '#FFD166', motion: 'bounce',    emoji: '😄', frame: 'win' },
+    smug:      { accent: '#C77DFF', motion: 'slow-sway', emoji: '😏', frame: null },
+    indignant: { accent: '#EF476F', motion: 'shake',     emoji: '😤', frame: 'angry' },
+    sulking:   { accent: '#4D6D9A', motion: 'droop',     emoji: '😒', frame: 'sulk' },
+    flustered: { accent: '#FF9F1C', motion: 'flicker',   emoji: '😳', frame: 'shock' },
+    weary:     { accent: '#8D99AE', motion: 'sink',      emoji: '😩', frame: 'sulk' },
+    scheming:  { accent: '#06D6A0', motion: 'lean-in',   emoji: '😈', frame: null },
+  };
+  const FRAME_OVERRIDE = { ghary: { weary: 'temples', delighted: 'stamp' }, 'boo-launch': { delighted: 'hype' }, lagatha: { smug: 'merged' } };
+
+  // ---- The ghosts, as in app/agent/ghosts/ghosts.json (name, image, voice hint).
+  const GHOSTS = {
+    'boo-launch': { name: 'Boo-Launch', imageUrl: '/ghosts/boo-launch.png', voice: { voiceId: 'Joey', locale: 'en-US', rate: 1.15, pitch: 1.3 } },
+    ghary:        { name: 'Ghary',      imageUrl: '/ghosts/ghary.png',      voice: { voiceId: 'Brian', locale: 'en-GB', rate: 0.9, pitch: 0.8 } },
+    lagatha:      { name: 'Lagatha',    imageUrl: '/ghosts/lagatha.png',    voice: { voiceId: 'Amy', locale: 'en-GB', rate: 0.9, pitch: 1.05 } },
+  };
+
+  // ---- The six scenes from docs/demo-scenes.md, as the exact v1 messages the agent sends.
+  let seq = 0;
+  const msg = (action, params) => ({ v: 1, id: Math.random().toString(16).slice(2, 18).padEnd(16, '0'), seq: ++seq, ts: Date.now(), deviceId: 'firetv-1', action, params });
+  const talk = (ghostId, emotion, text, asks) => msg('ghost', { state: 'talk', ghostId, emotion, name: GHOSTS[ghostId].name, imageUrl: GHOSTS[ghostId].imageUrl,
+    text, voice: GHOSTS[ghostId].voice, ...(asks ? { asks: true, listenMs: 45000 } : {}) });
+  const appear = (ghostId, emotion) => msg('ghost', { state: 'appear', ghostId, emotion, name: GHOSTS[ghostId].name, imageUrl: GHOSTS[ghostId].imageUrl });
+  const SCENES = {
+    summon: { presenter: 'I call upon the ghosts here present.', messages: () => [
+      msg('flicker', { durationMs: 1500 }), appear('boo-launch', 'delighted'), appear('ghary', 'weary'), appear('lagatha', 'smug') ] },
+    introduce: { presenter: 'Introduce yourself, ghosts.', messages: () => [
+      talk('boo-launch', 'delighted', "I'm Boo-Launch! I've announced something every day since 1890. Today's launch: me, now generally available on this Fire TV!"),
+      talk('ghary', 'weary', "Ghary, Afterlife Operations. I died in a 1987 meeting. My request to haunt the bedroom is still pending approval."),
+      talk('lagatha', 'smug', "Lady Lagatha. Eventually consistent, darling. I arrived at my own funeral forty years late, and I was right about everything.") ] },
+    question: { presenter: 'Ghosts, what is the winner of this team going to spend their money on?', messages: () => [
+      talk('boo-launch', 'scheming', "Bedrock tokens! Feed my token budget and I'll haunt re:Invent forever. Quick question: how many tokens is a hundred thousand dollars?", true) ] },
+    answer: { presenter: 'A very large team dinner.', messages: () => [
+      talk('ghary', 'indignant', "A dinner? That needs a ticket. And a receipt. Cost Explorer will want a word."),
+      talk('lagatha', 'smug', "I ordered dessert for that dinner yesterday. It arrives eventually.") ] },
+    question2: { presenter: 'Ghosts, where should we keep all the photos from today?', messages: () => [
+      talk('lagatha', 'delighted', "S3 Glacier, darling. Retrieval takes hours, which is simply my personality."),
+      talk('boo-launch', 'delighted', "Introducing: eleven nines of durability for your selfies! Better than I managed. Do the judges want copies?", true) ] },
+    decline: { presenter: "Hey, I'm not answering that. I'm the one asking the questions here.", messages: () => [
+      msg('nudge_cursor', { durationMs: 1500 }),
+      talk('boo-launch', 'sulking', "Fair. Announcement withdrawn. Effective immediately."),
+      talk('ghary', 'weary', "Noted. Filed under questions we never ask again. In triplicate.") ] },
+  };
+  const ORDER = ['summon', 'introduce', 'question', 'answer', 'question2', 'decline'];
+
+  // ---- Local voice: used only when a talk line has no audioUrl. Lagatha always gets a woman's voice.
+  const VOICE_PREFS = {
+    lagatha: ['Shelley', 'Flo', 'Sandy', 'Serena', 'Kate', 'Stephanie', 'Martha', 'Moira', 'Google UK English Female',
+              'Microsoft Hazel', 'Microsoft Libby', 'Microsoft Sonia', 'Samantha', 'Karen', 'Tessa', 'Microsoft Zira', 'Google US English'],
+    ghary:   ['Daniel', 'Reed', 'Google UK English Male', 'Microsoft George', 'Microsoft Ryan', 'Fred', 'Albert', 'Microsoft David', 'Ralph'],
+    'boo-launch': ['Rocko', 'Eddy', 'Alex', 'Aaron', 'Microsoft Guy', 'Microsoft Mark', 'Rishi', 'Fred'],
+  };
+  const FEMALE_ID = /^(amy|emma|joanna|kendra|kimberly|salli|ivy|ruth|danielle|olivia|niamh|aria|ayanda|kajal|jasmine)$/i;
+  const FEMALE = /female|woman|shelley|flo\b|sandy|serena|kate|stephanie|martha|moira|hazel|libby|sonia|samantha|karen|tessa|zira|victoria|fiona|susan|allison|ava|joanna/i;
+  const MALE = /\bmale|daniel|reed|george|ryan|fred|albert|david|ralph|rocko|eddy|alex|aaron|guy|mark|rishi|tom|oliver|arthur/i;
+  const isFemale = v => FEMALE.test(v.name), isMale = v => !isFemale(v) && MALE.test(v.name);
+  let voices = [];
+  const loadVoices = () => { voices = (TTS ? speechSynthesis.getVoices() : []).filter(v => /^en/i.test(v.lang)); };
+  if (TTS) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+  function pickVoice(ghostId, hint = {}) {
+    if (!voices.length) loadVoices();
+    const female = ghostId === 'lagatha' || FEMALE_ID.test(hint.voiceId || '');
+    for (const p of VOICE_PREFS[ghostId] || []) {
+      const v = voices.find(v => v.name.startsWith(p) && (!female || !isMale(v)));
+      if (v) return v;
+    }
+    const sameLocale = voices.filter(v => !hint.locale || v.lang.replace('_', '-') === hint.locale);
+    return sameLocale.find(female ? isFemale : isMale) || voices.find(female ? isFemale : isMale) || null;
+  }
+
+  // ---- Stage: one element per ghost. Unknown ghosts are added from name + imageUrl.
+  const $ = id => document.getElementById(id);
+  const stage = $('stage');
+  const FRAME_NAMES = ['talk1', 'talk2', 'blink', 'win', 'angry', 'sulk', 'shock', 'hype', 'deprecated', 'stamp', 'temples', 'merged', 'watch'];
+  const have = {}, rest = {}, base = {};
+  const asset = url => (url || '').startsWith('/') ? url.slice(1) : url;   // "/ghosts/x.png" is relative to the dashboard
+  function ghostEl(id, p = {}) {
+    let el = document.getElementById(id);
+    if (!el) {
+      el = document.createElement('div'); el.className = 'ghost'; el.id = id; el.style.setProperty('--c', '#7CFFB2');
+      el.innerHTML = '<div class="bubble"></div><img alt=""><div class="name"><span class="label"></span> <span class="mood"></span></div>';
+      stage.appendChild(el);
+    }
+    if (!base[id] || p.imageUrl) {
+      base[id] = (asset(p.imageUrl) || `ghosts/${id}.png`).replace(/\.png$/, '');
+      if (!have[id]) { have[id] = new Set(); FRAME_NAMES.forEach(f => { const i = new Image(); i.onload = () => have[id].add(f); i.src = `${base[id]}-${f}.png`; }); }
+      frame(id, rest[id], el);
+    }
+    if (p.name) { const l = el.querySelector('.label'); if (l) l.textContent = p.name; el.querySelector('img').alt = p.name; }
+    return el;
+  }
+  function frame(id, f, el = document.getElementById(id)) {
+    if (!el) return;
+    const img = el.querySelector('img');
+    const src = f && have[id]?.has(f) ? `${base[id]}-${f}.png` : `${base[id]}.png`;
+    if (!img.src.endsWith(src)) img.src = src;
+  }
+  setInterval(() => {                                   // idle blinks
+    const ids = [...stage.querySelectorAll('.ghost.here:not(.talking)')].map(e => e.id).filter(id => !rest[id]);
+    const id = ids[Math.floor(Math.random() * ids.length)];
+    if (id && have[id]?.has('blink')) { frame(id, 'blink'); setTimeout(() => frame(id, rest[id]), 140); }
+  }, 2200);
+  function setEmotion(id, emotion) {
+    const e = EMOTIONS[emotion] || EMOTIONS.neutral, el = ghostEl(id);
+    el.style.setProperty('--e', e.accent);
+    el.classList.remove(...[...el.classList].filter(c => c.startsWith('m-')));
+    if (e.motion !== 'float') el.classList.add(`m-${e.motion}`);
+    el.querySelector('.mood').textContent = e.emoji;
+    rest[id] = (FRAME_OVERRIDE[id] || {})[emotion] ?? e.frame;
+    frame(id, rest[id]);
+  }
+
+  let run = 0;                                          // bump to cancel whatever is playing
+  const alive = r => r === run;
+  const pause = ms => new Promise(res => setTimeout(res, ms));
+
+  // ---- Play one talk line. Over when the audio (or local speech) ends, or after the timer. Never stalls.
+  function playLine(p, r) {
+    const id = p.ghostId, el = ghostEl(id, p), bubble = el.querySelector('.bubble'), img = el.querySelector('img');
+    const text = p.text, words = text.split(/\s+/);
+    const holdMs = Math.min(30000, p.durationMs || Math.max(2000, 400 * words.length));
+    stage.classList.add('speaking'); el.classList.add('talking'); bubble.textContent = '';
+    const mouth = [];
+    const bounce = () => {
+      el.classList.remove('word'); void img.offsetWidth; el.classList.add('word');
+      mouth.forEach(clearTimeout); mouth.length = 0;
+      frame(id, 'talk2'); mouth.push(setTimeout(() => frame(id, 'talk1'), 90), setTimeout(() => frame(id, rest[id]), 190));
+    };
+    return new Promise(done => {
+      let i = 0, ended = false, typer, audio;
+      const typeNext = () => { if (i < words.length) { bubble.textContent += (i ? ' ' : '') + words[i++]; bounce(); } };
+      const typeOnTimer = ms => { clearInterval(typer); typer = setInterval(() => { if (!alive(r)) return finish(); typeNext(); }, ms); };
+      const finish = () => { if (ended) return; ended = true; clearInterval(typer); clearTimeout(cap); mouth.forEach(clearTimeout);
+        if (audio) audio.pause(); bubble.textContent = text; frame(id, rest[id]);
+        setTimeout(() => { el.classList.remove('talking', 'word'); stage.classList.remove('speaking'); done(); }, alive(r) ? 500 : 0); };
+      const cap = setTimeout(() => { if (TTS) speechSynthesis.cancel(); finish(); }, 30000);
+      const timerOnly = () => { typeOnTimer(Math.max(120, holdMs / words.length)); setTimeout(finish, holdMs); };
+      if (p.audioUrl) {                                  // the line's own voice (Polly MP3)
+        audio = new Audio(p.audioUrl); audio.onended = finish; audio.onerror = () => { audio = null; timerOnly(); };
+        audio.onloadedmetadata = () => typeOnTimer(Math.max(120, (audio.duration * 1000) / words.length));
+        typeOnTimer(260); audio.play().catch(() => { audio = null; $('mode').textContent = '🔇 sound blocked: press any remote key'; timerOnly(); });
+      } else if (TTS) {          // the TV speaks the text itself, with the voice hint
+        const u = new SpeechSynthesisUtterance(text), hint = p.voice || GHOSTS[id]?.voice || {};
+        u.rate = hint.rate || 1; u.pitch = hint.pitch || 1;
+        const v = pickVoice(id, hint); if (v) { u.voice = v; u.lang = v.lang; } else if (hint.locale) u.lang = hint.locale;
+        el.querySelector('.name').title = v ? `voice: ${v.name}` : 'voice: browser default';
+        window.__utterance = u;                          // keep a reference so Chrome can't drop it mid-line
+        u.onboundary = e => { if (e.name === 'word') typeNext(); };
+        u.onend = finish; u.onerror = () => timerOnly();
+        speechSynthesis.cancel(); speechSynthesis.speak(u);
+        setTimeout(() => { if (i === 0 && !ended) typeOnTimer(230); }, 1200);
+        setTimeout(() => { if (!ended) { speechSynthesis.cancel(); finish(); } }, holdMs + 4000);
+      } else timerOnly();                                // no sound at all: show the text for the timer
+    });
+  }
+
+  // ---- The talk queue: talk lines one at a time, in order. Everything else applies at once.
+  const talkQueue = []; let talking = false, listenTimer;
+  async function drainTalk() {
+    if (talking) return; talking = true;
+    while (talkQueue.length) {
+      const { p, r } = talkQueue.shift(); if (!alive(r)) continue;
+      clearTimeout(listenTimer); $('listening').classList.remove('on');
+      document.querySelectorAll('.asking').forEach(e => e.classList.remove('asking'));
+      await playLine(p, r);
+      if (p.asks && alive(r)) {
+        ghostEl(p.ghostId).classList.add('asking'); $('listening').classList.add('on');
+        listenTimer = setTimeout(() => { $('listening').classList.remove('on'); document.querySelectorAll('.asking').forEach(e => e.classList.remove('asking')); },
+          Math.min(120000, Math.max(5000, p.listenMs || 45000)));
+      }
+    }
+    talking = false;
+  }
+  const idle = () => new Promise(res => { const t = setInterval(() => { if (!talking && !talkQueue.length) { clearInterval(t); res(); } }, 100); });
+
+  let nudgeEnd = 0, policyTimer;
+  function apply(m, r = run) {
+    if (!m || typeof m !== 'object' || m.v > 1 || m.v === undefined) return console.log('[ghost-tv] ignored', m);
+    const p = m.params || {};
+    switch (m.action) {
+      case 'ghost': {
+        const id = p.ghostId; if (!id) return;
+        if (p.state === 'leave') { document.getElementById(id)?.classList.remove('here', 'pending'); return; }
+        const el = ghostEl(id, p); el.classList.remove('pending'); el.classList.add('here'); setEmotion(id, p.emotion);
+        if (p.state === 'talk' && p.text) { talkQueue.push({ p, r }); drainTalk(); }
+        return;
+      }
+      case 'flicker':
+        document.body.classList.add('haunt'); setTimeout(() => document.body.classList.remove('haunt'), Math.min(5000, p.durationMs || 1200)); return;
+      case 'nudge_cursor': {
+        const c = $('cursor'); c.classList.add('on'); nudgeEnd = Date.now() + Math.min(10000, p.durationMs || 2000);
+        const step = () => { if (Date.now() >= nudgeEnd || !alive(r)) { c.classList.remove('on'); c.style.transform = ''; return; }
+          c.style.transform = `translate(${(Math.random() - .5) * 40}vw, ${(Math.random() - .5) * 20}vh)`; setTimeout(step, 350); };
+        step(); return;
+      }
+      case 'theme':
+        if (p.background) document.documentElement.style.setProperty('--bg', p.background);
+        if (p.accent) document.documentElement.style.setProperty('--glow', p.accent); return;
+      case 'policy': {
+        const card = $('policy'); clearTimeout(policyTimer);
+        card.className = `on ${p.decision === 'ALLOW' ? 'allow' : 'deny'}`;
+        card.querySelector('.decision').textContent = p.decision === 'ALLOW' ? '✅ ALLOWED by AgentCore Policy' : '⛔ DENIED by AgentCore Policy';
+        card.querySelector('.tool').textContent = p.tool || ''; card.querySelector('.rule').textContent = p.rule || '';
+        card.querySelector('.req').textContent = p.requestId ? `request ${p.requestId}` : '';
+        policyTimer = setTimeout(() => card.className = '', Math.min(15000, Math.max(2000, p.holdMs || 6000))); return;
+      }
+      case 'clear': reset(); return;
+      default: console.log('[ghost-tv] unknown action', m.action);
+    }
+  }
+  addEventListener('keydown', () => { nudgeEnd = 0; });  // any remote press cancels a nudge: the judge wins
+
+  // ---- Scripted mode.
+  async function playScene(name, r) {
+    const s = SCENES[name];
+    document.querySelectorAll('[data-scene]').forEach(b => b.classList.toggle('on', b.dataset.scene === name));
+    $('presenter').innerHTML = `<b>🎤 Presenter:</b> “${s.presenter}”`;
+    await pause(1500);
+    let k = 0;
+    for (const m of s.messages()) {
+      if (!alive(r)) return;
+      if (POLLY_SCRIPT && m.action === 'ghost' && m.params.state === 'talk') m.params.audioUrl = `tvtest/audio/${name}-${k++}.mp3`;
+      apply(m, r); if (m.action !== 'ghost' || m.params.state !== 'talk') await pause(m.action === 'flicker' ? 1500 : 700); }
+    await idle();
+  }
+  async function playAll() { const r = ++run; reset(); for (const n of ORDER) { if (!alive(r)) return; await playScene(n, r); await pause(1500); } }
+  async function playOne(name) {
+    const r = ++run; talkQueue.length = 0;
+    if (name === 'summon' || !stage.querySelector('.ghost.here')) { reset(); if (name !== 'summon') await playScene('summon', r); }
+    if (alive(r)) await playScene(name, r);
+  }
+  function reset() {
+    if (TTS) speechSynthesis.cancel();
+    talkQueue.length = 0; clearTimeout(listenTimer); nudgeEnd = 0; $('policy').className = '';
+    document.querySelectorAll('.ghost').forEach(e => { e.className = 'ghost'; e.querySelector('.bubble').textContent = ''; e.querySelector('.mood').textContent = ''; });
+    for (const id in rest) rest[id] = null;
+    document.querySelectorAll('.ghost').forEach(e => frame(e.id, null));
+    $('lagatha')?.classList.add('pending');
+    document.documentElement.style.removeProperty('--bg'); document.documentElement.style.removeProperty('--glow');
+    stage.classList.remove('speaking'); $('listening').classList.remove('on'); document.body.classList.remove('haunt');
+  }
+  function stop() { run++; reset(); $('presenter').textContent = 'Stopped. Press ▶ Play all, or pick a scene'; }
+
+  for (const id in GHOSTS) ghostEl(id, GHOSTS[id]);
+  document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => playOne(b.dataset.scene));
+  $('playall').onclick = playAll; $('stop').onclick = stop;
+  addEventListener('keyup', e => {
+    if (api) return;
+    if (e.key === 'Escape') stop();
+    else if (e.key === 'Enter' && document.activeElement.tagName !== 'BUTTON') playAll();
+    else if (/^[1-6]$/.test(e.key)) playOne(ORDER[+e.key - 1]);
+  });
+
+  // ---- Live mode: ?api=<ApiUrl>&device=<id> polls GET /commands and draws what the agent sends.
+  const q = new URLSearchParams(location.search), api = (q.get('api') || '').replace(/\/+$/, ''), device = q.get('device') || 'firetv-2';
+  const seen = new Set(), seenOrder = [];
+  const fresh = m => { if (!m.id || seen.has(m.id)) return false; seen.add(m.id); seenOrder.push(m.id); if (seenOrder.length > 500) seen.delete(seenOrder.shift()); return true; };
+  const order = (a, b) => (a.ts || 0) - (b.ts || 0) || (a.seq || 0) - (b.seq || 0) || String(a.id).localeCompare(String(b.id));
+  window.ghostTV = { apply, SCENES, EMOTIONS, receive: list => [].concat(list).filter(Boolean).filter(fresh).sort(order).forEach(m => apply(m)) };
+  reset();
+  if (Q.get('start') === '1' || SIM.has('autoplay')) {
+    $('start').classList.add('on');
+    const go = () => { $('start').classList.remove('on'); removeEventListener('keydown', go, true); removeEventListener('click', go, true); };
+    addEventListener('keydown', go, true); addEventListener('click', go, true);
+  }
+  if (api) {
+    $('mode').textContent = `live · ${device}`; $('controls').style.display = 'none';
+    $('presenter').textContent = 'Waiting for the ghosts…';
+    const poll = async () => {
+      try {
+        const res = await fetch(`${api}/commands?deviceId=${encodeURIComponent(device)}`);
+        const { commands = [] } = await res.json();
+        commands.filter(m => !m.deviceId || m.deviceId === device).filter(fresh).sort(order).forEach(m => apply(m));
+        $('mode').textContent = `live · ${device}`;
+      } catch (_) { $('mode').textContent = `offline · ${device}`; }
+      setTimeout(poll, 1000);
+    };
+    poll();
+  }
+</script>
+</body>
+</html>
