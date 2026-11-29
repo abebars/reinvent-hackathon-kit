@@ -109,3 +109,32 @@ def test_extract_text_from_sse_stream():
 
 def test_extract_text_falls_back_to_json():
     assert handler.extract_text('{"text": "hi"}') == "hi"
+
+
+def test_bee_utterance_without_wake_phrase_is_stored_only(fakes, monkeypatch):
+    table, _ = fakes
+    monkeypatch.setattr(handler, "ask_agent", lambda *a, **k: pytest.fail("agent should not be called"))
+    body = {"utterance": {"text": "pass me the charger", "speaker": "A"}, "conversation_uuid": "c1"}
+    resp = handler.post_event(body)
+    assert resp["statusCode"] == 202
+    assert table.items[0]["deviceId"] == "bee-1"
+    assert table.items[0]["kind"] == "bee.utterance"
+    assert table.items[0]["data"]["text"] == "pass me the charger"
+
+
+def test_bee_wake_phrase_wakes_the_agent(fakes, monkeypatch):
+    table, _ = fakes
+    calls = []
+    monkeypatch.setattr(handler, "ask_agent", lambda prompt, **k: calls.append(prompt) or "boo")
+    body = {
+        "type": "new-utterance",
+        "data": {"utterance": {"text": "Spirits, is anyone here?"}, "conversation_uuid": "c2"},
+    }
+    resp = handler.post_event(body)
+    assert json.loads(resp["body"])["reply"] == "boo"
+    assert "Spirits, is anyone here?" in calls[0]
+    assert [i["kind"] for i in table.items] == ["bee.utterance", "agent.reply"]
+
+
+def test_non_bee_event_is_unchanged():
+    assert handler.from_bee({"deviceId": "firetv-1", "kind": "remote.press", "data": {"key": "select"}}) is None
