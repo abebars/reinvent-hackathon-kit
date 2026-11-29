@@ -57,8 +57,6 @@ test('Ahmed\'s real lines fire each scene in order', () => {
     'Introduce yourself, ghosts.',
     'Ghosts, what is the winner of this team going to spend their money on?',
     'A very large team dinner.',
-    'Jeff, ask them anything. Just start with Ghosts.',
-    'Ghosts, what\'s the hardest part of being dead at re:Invent?',
     'Hey, I\'m not answering that. I\'m the one asking the questions here.',
     'That\'s the part we care about. When a human says no, they stop.',
     'Ghary, you\'ve been wanting the remote all day.',
@@ -67,7 +65,7 @@ test('Ahmed\'s real lines fire each scene in order', () => {
     'Tonight it\'s a séance. Next week it\'s a murder mystery, a roast, or trivia with your dead coworkers. Same Bee, same TV, new ghosts.',
   ];
   for (const line of lines) { t += 10000; show.hear(line); }
-  assert.deepEqual(moves, ['dark', 'summon', 'introduce', 'money', 'answer', 'second', 'decline', 'possess', 'consent', 'close']);
+  assert.deepEqual(moves, ['dark', 'summon', 'introduce', 'money', 'answer', 'decline', 'possess', 'consent', 'close']);
 });
 
 test('a cue only moves one scene, only forward, and not twice in the cooldown', () => {

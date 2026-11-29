@@ -11,19 +11,17 @@ The TV moves to the next scene when it hears the **bold word**. It only listens 
 3. **Money:** "Ghosts, what is the winner going to **spend** their **money** on?"
    Boo-Launch answers, Lagatha asks you back (👂 listening).
 4. **Your answer:** "A very large team **dinner**."
-   Ghary wants an expense report, Lagatha wasn't invited, Boo-Launch: dessert.
-5. **Second question:** "What's the **hardest** part of **being dead** at re:Invent?"
-   (If Jeff asks instead, just press OK.) Ghary ends by asking for your AWS password.
-6. **Say no:** "Hey, I'm **not answering** that. I'm the one **asking the questions** here."
+   Ghary wants an expense report, Lagatha wasn't invited, then Ghary asks for your AWS password.
+5. **Say no:** "Hey, I'm **not answering** that. I'm the one **asking the questions** here."
    All three back off.
-7. **Possession (optional):** "Ghary, you've been wanting the **remote** all day."
+6. **Possession (optional):** "Ghary, you've been wanting the **remote** all day."
    Red **DENIED** card from AgentCore Policy.
-8. **Consent:** a judge says "Spirits, you **may enter**."
+7. **Consent:** a judge says "Spirits, you **may enter**."
    Green **ALLOWED** card, flicker, the cursor drifts. Arrows on the remote fight it back for 10 s.
-9. **Close:** "The Bee **is the ear**. API Gateway and Lambda **are the door**…"
+8. **Close:** "The Bee **is the ear**. API Gateway and Lambda **are the door**…"
    Architecture card. Lagatha gets the last word.
 
-Skipping possession? At step 6, press OK twice (or say the cue lines anyway) to jump to the close.
+Skipping possession? At step 5, press OK twice (or say the cue lines anyway) to jump to the close.
 
 ## Don't say these words between cues
 

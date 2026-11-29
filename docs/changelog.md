@@ -13,3 +13,4 @@ One line per meaningful change on game day (the AgentStop hook appends here).
 - 14:43 device: noisy-room filters for the Bee forwarder (BEE_KEYWORDS=demo, BEE_SPEAKER)
 - 14:40 infra: agent call from the device API waits up to 110 s (was 60 s, a summon timed out during a deploy) and never retries
 - 15:05 device: séance close now shows the 5-box architecture card (tools used) after the closing line
+- 15:38 device: séance cut to fit a 5-minute slot (second question dropped, round banners added)

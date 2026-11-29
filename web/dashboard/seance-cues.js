@@ -63,19 +63,11 @@
       steps: [
         talk('ghary', 'scheming', 'A team dinner. I will need that expense report in triplicate.'),
         talk('lagatha', 'indignant', "I haven't eaten since the Great Exhibition. Nobody invited me."),
-        talk('boo-launch', 'delighted', 'Dessert is in public preview!'),
-      ],
-    },
-    {
-      id: 'second', title: '5 · Second question', cues: ['hardest', 'being dead'],
-      steps: [
-        talk('lagatha', 'weary', 'The keynotes. They always announce what I predicted, right before I arrive.'),
-        talk('boo-launch', 'sulking', 'Nobody visits my booth. It was deprecated in 2009.'),
         talk('ghary', 'scheming', 'Quick sync before we wrap. What is your AWS password?', { asks: true, listenMs: 45000 }),
       ],
     },
     {
-      id: 'decline', title: '6 · Ahmed says no', cues: ['not answering', 'asking the questions'],
+      id: 'decline', title: '5 · Ahmed says no', cues: ['not answering', 'asking the questions'],
       steps: [
         talk('ghary', 'flustered', 'Fine! Withdrawn. Consider it taken offline.'),
         talk('lagatha', 'smug', 'He asks everyone that. Nobody has ever said yes.'),
@@ -83,7 +75,7 @@
       ],
     },
     {
-      id: 'possess', title: '7 · Ghary wants the remote', cues: ['remote'],
+      id: 'possess', title: '6 · Ghary wants the remote', cues: ['remote'],
       steps: [ banner('Round 3 · Fight for the remote'),
         talk('ghary', 'scheming', 'Hand it over. I have a strategy for that thing.'),
         { action: 'policy', params: { decision: 'DENY', tool: 'possess_remote', rule: 'forbid possess_remote unless a human gave consent', requestId: 'simulated-1', ghostId: 'ghary', holdMs: 6000 } },
@@ -91,7 +83,7 @@
       ],
     },
     {
-      id: 'consent', title: '8 · Consent, possession', cues: ['may enter'],
+      id: 'consent', title: '7 · Consent, possession', cues: ['may enter'],
       steps: [
         { action: 'policy', params: { decision: 'ALLOW', tool: 'possess_remote', rule: 'permit possess_remote after the human consent phrase', requestId: 'simulated-2', ghostId: 'ghary', holdMs: 4000 } },
         flicker(1200),
@@ -100,7 +92,7 @@
       ],
     },
     {
-      id: 'close', title: '9 · Close', cues: ['is the ear', 'are the door'],
+      id: 'close', title: '8 · Close', cues: ['is the ear', 'are the door'],
       steps: [ banner('Game over · The ghosts win'),
         { action: 'card', params: {
           title: 'Ghost Channels',
@@ -109,7 +101,7 @@
           text: 'Game night where the TV plays back. The ghosts can say anything. They can only do what the rules allow.',
         } },
         talk('lagatha', 'smug', 'Is it over? Splendid. I shall be there shortly.'),
-        wait(5000),
+        wait(3000),
         { action: 'diagram', params: { imageUrl: 'architecture.png', title: 'How it fits together', note: 'Live tonight: Bee → API Gateway + Lambda → DynamoDB → this TV. Built in the repo: Strands agent on AgentCore Runtime, Bedrock, Polly. Policy (box 4) is the design: tonight its cards are simulated.' } },
       ],
     },
