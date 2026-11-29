@@ -3,24 +3,39 @@ import sys
 from pathlib import Path
 
 import pytest
+from botocore.exceptions import ClientError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import handler  # noqa: E402
 
 
 class FakeTable:
+    """Enough of DynamoDB for the handler: puts replace by key, the turn-lock condition, delete with ALL_OLD."""
+
     def __init__(self):
         self.items = []
         self.deleted = []
 
-    def put_item(self, Item):  # noqa: N803
+    def _find(self, pk, sk):
+        return next((i for i in self.items if i.get("pk") == pk and i.get("sk") == sk), None)
+
+    def put_item(self, Item, ConditionExpression=None, ExpressionAttributeValues=None):  # noqa: N803
+        existing = self._find(Item.get("pk"), Item.get("sk"))
+        if ConditionExpression and existing and existing.get("expiresAt", 0) >= ExpressionAttributeValues[":now"]:
+            raise ClientError({"Error": {"Code": "ConditionalCheckFailedException"}}, "PutItem")
+        if existing:
+            self.items.remove(existing)
         self.items.append(Item)
 
     def query(self, **_kwargs):
         return {"Items": list(self.items)}
 
-    def delete_item(self, Key):  # noqa: N803
+    def delete_item(self, Key, ReturnValues=None):  # noqa: N803
         self.deleted.append(Key)
+        existing = self._find(Key["pk"], Key["sk"])
+        if existing:
+            self.items.remove(existing)
+        return {"Attributes": existing} if ReturnValues and existing else {}
 
 
 class FakeBus:
@@ -265,10 +280,11 @@ def test_async_agent_failure_lands_on_the_timeline(fakes, monkeypatch):
         raise RuntimeError("model said no")
 
     monkeypatch.setattr(handler, "ask_agent", boom)
-    with pytest.raises(RuntimeError):
-        handler.handler({"asyncAsk": {"prompt": "p", "actorId": "bee-1", "sessionId": "s"}}, None)
-    assert table.items[-1]["kind"] == "agent.error"
-    assert table.items[-1]["data"]["message"] == "model said no"
+    handler.try_start_turn("s")
+    assert handler.handler({"asyncAsk": {"prompt": "p", "actorId": "bee-1", "sessionId": "s"}}, None) == {"ok": True}
+    errors = [i for i in table.items if i.get("kind") == "agent.error"]
+    assert errors[-1]["data"]["message"] == "model said no"
+    assert table._find("agentlock", "s") is None  # a failed turn still frees the session
 
 
 def test_agent_client_waits_long_enough_and_never_retries(monkeypatch):
@@ -279,3 +295,77 @@ def test_agent_client_waits_long_enough_and_never_retries(monkeypatch):
     assert seen["name"] == "bedrock-agentcore"
     assert seen["config"].read_timeout == handler.AGENT_READ_TIMEOUT_SECONDS == 110
     assert seen["config"].retries == {"total_max_attempts": 1}
+
+
+# ---- one turn at a time per session ------------------------------------------------------------
+
+
+class FakeLambda:
+    def __init__(self):
+        self.invoked = []
+
+    def invoke(self, **kwargs):
+        self.invoked.append(json.loads(kwargs["Payload"])["asyncAsk"])
+
+
+@pytest.fixture
+def async_mode(monkeypatch):
+    fake = FakeLambda()
+    monkeypatch.setattr(handler, "SELF_FUNCTION_NAME", "device-api")
+    monkeypatch.setattr(handler, "_lambda_client", fake)
+    return fake
+
+
+def test_a_line_during_a_running_turn_waits_instead_of_starting_a_second_call(fakes, async_mode):
+    first = json.loads(handler.post_event(bee("Ghosts, introduce yourselves."))["body"])
+    second = json.loads(handler.post_event(bee("Ghosts, are you there?"))["body"])
+    assert first["queued"] and not first["waiting"]
+    assert second["queued"] and second["waiting"]
+    assert len(async_mode.invoked) == 1  # only one agent call on the session
+
+
+def test_a_burst_keeps_only_the_newest_waiting_line(fakes, async_mode):
+    handler.post_event(bee("Ghosts, one"))
+    handler.post_event(bee("Ghosts, two"))
+    handler.post_event(bee("Ghosts, three"))
+    pending = handler.take_pending(handler.DEMO_SESSION_ID)
+    assert "Ghosts, three" in pending["prompt"]
+
+
+def test_the_running_turn_runs_the_waiting_line_then_frees_the_session(fakes, async_mode, monkeypatch):
+    table, _ = fakes
+    calls = record_agent(monkeypatch)
+    handler.post_event(bee("Ghosts, introduce yourselves."))
+    handler.post_event(bee("Ghosts, are you there?"))
+    handler.handler({"asyncAsk": async_mode.invoked[0]}, None)
+    assert ["introduce yourselves" in calls[0]["prompt"], "are you there" in calls[1]["prompt"]] == [True, True]
+    assert len(calls) == 2
+    assert table._find("agentlock", handler.DEMO_SESSION_ID) is None
+    assert table._find("agentpending", handler.DEMO_SESSION_ID) is None
+    third = json.loads(handler.post_event(bee("Ghosts, again"))["body"])
+    assert not third["waiting"] and len(async_mode.invoked) == 2  # free again: a new call starts
+
+
+def test_an_expired_lock_never_wedges_the_session(fakes):
+    now = int(handler.time.time())
+    assert handler.try_start_turn("s", now_s=now)
+    assert not handler.try_start_turn("s", now_s=now + 1)
+    assert handler.try_start_turn("s", now_s=now + handler.TURN_LOCK_SECONDS + 1)
+
+
+def test_other_devices_are_not_locked(fakes, async_mode):
+    for _ in range(2):
+        handler.post_event({"deviceId": "cam-1", "kind": "motion", "askAgent": True})
+    assert len(async_mode.invoked) == 2
+
+
+def test_each_turn_in_a_chain_gets_a_fresh_lock(fakes, async_mode, monkeypatch):
+    table, _ = fakes
+    record_agent(monkeypatch)
+    handler.post_event(bee("Ghosts, one"))
+    handler.post_event(bee("Ghosts, two"))
+    refreshed = []
+    real = handler.refresh_turn
+    monkeypatch.setattr(handler, "refresh_turn", lambda s: refreshed.append(s) or real(s))
+    handler.handler({"asyncAsk": async_mode.invoked[0]}, None)
+    assert refreshed == [handler.DEMO_SESSION_ID]
