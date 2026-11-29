@@ -78,6 +78,22 @@ Open the `DashboardUrl` (from `agentcore status`) to watch it all happen. Show t
 
 Third-party skills are installed per laptop with `make addons` and are never committed. Sources and licenses: `docs/KIRO_ADDONS.md`.
 
+## Claude Code setup
+
+Claude Code works from the same files, so teammates can use either tool. `.kiro/` stays the source of truth; edit there.
+
+| Kiro | Claude Code |
+|---|---|
+| Always-on steering | `CLAUDE.md` imports `AGENTS.md`, `product.md`, `tech.md`, `structure.md`, `team-memory.md`, `device-firetv.md` |
+| File-match steering | `.claude/rules/` loads `strands-agent.md` and `cdk.md` for their paths |
+| Skills | `.claude/skills/` links to `.kiro/skills/`: `/game-day-kickoff`, `/remember`, `/deploy`, ... |
+| Hooks | `.claude/settings.json`: sync check at session start, lint and secrets scan after every edit |
+| Role agents' deny rules | `permissions.deny` in `.claude/settings.json` (force-push, stack deletion, `.env*`, certs, `printenv`) |
+| Role agents | `.claude/agents/`: `agent-builder`, `device`, `infra`, `story` subagents |
+| MCP servers | `.mcp.json` (needs `uv`; export `AWS_PROFILE` and `AWS_REGION` in your shell, since Claude Code doesn't read `.env.local`) |
+
+Personal Claude Code settings go in `.claude/settings.local.json` (gitignored).
+
 ## Game-day roles
 
 | Role | Kiro agent | Owns |
