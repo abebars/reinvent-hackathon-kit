@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(make test)",
+      "Bash(make lint)",
+      "Bash(make doctor)",
+      "Bash(make secrets)",
+      "Bash(make synth)",
+      "Bash(pytest *)",
+      "Bash(ruff *)",
+      "Bash(git status*)",
+      "Bash(git diff*)",
+      "Bash(git log*)",
+      "Bash(agentcore status*)",
+      "mcp__strands__search_docs",
+      "mcp__strands__fetch_doc",
+      "mcp__aws__search_documentation",
+      "mcp__aws__read_documentation",
+      "mcp__aws__retrieve_skill"
+    ],
+    "deny": [
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(*cdk destroy*)",
+      "Bash(agentcore remove*)",
+      "Bash(aws cloudformation delete-stack*)",
+      "Bash(env)",
+      "Bash(printenv*)",
+      "Bash(cat .env*)",
+      "Bash(aws sts get-caller-identity*)",
+      "Read(./.env)",
+      "Read(./.env.local)",
+      "Read(./.env.*.local)",
+      "Read(./devices/iot/certs/**)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session_start.sh", "timeout": 20 }]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/post_edit.sh", "timeout": 60 }]
+      }
+    ]
+  }
+}
