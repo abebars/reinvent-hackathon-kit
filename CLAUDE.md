@@ -40,4 +40,4 @@ Before answering a question about AgentCore or Strands, or writing code that use
 - After finishing a spec task, run `make test` and keep it green before moving on.
 - After a turn in which you changed code, append one line to `docs/changelog.md`: local time, your role, what changed in plain words.
 - Lint and a secrets scan run automatically on every file you edit (`.claude/hooks/post_edit.sh`). If it reports a secret, remove it before doing anything else.
-- Pull before starting a new task. The session-start hook says when this laptop is behind.
+- Pull `main` often (`git pull --rebase --autostash`): before every task, branch, deploy and PR, and again when a task runs long. Five people merge every few minutes. The session-start hook says when this laptop is behind.
