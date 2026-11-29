@@ -1,6 +1,12 @@
 .PHONY: doctor setup test lint secrets smoke dev deploy synth addons vega-config vega-test
 
 PY ?= python3
+# Region: .env.local, then your shell, then the kit default us-east-1. Exported so agentcore/aws use it.
+-include .env.local
+ifeq ($(strip $(AWS_REGION)),)
+AWS_REGION := us-east-1
+endif
+export AWS_REGION
 API ?= $(shell jq -r '.. | .ApiUrl? // empty' agentcore/.cli/deployed-state.json 2>/dev/null | head -1)
 
 doctor: ## laptop preflight, safe on camera (masks account id)

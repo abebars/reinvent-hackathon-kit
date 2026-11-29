@@ -63,10 +63,13 @@ profile_region=""
 command -v aws >/dev/null 2>&1 && profile_region=$(aws configure get region 2>/dev/null || true)
 if [[ -n "${AWS_REGION:-}" ]]; then
   ok "region ${AWS_REGION}"
-elif [[ -n "$profile_region" ]]; then
-  ok "region ${profile_region} (from your AWS profile)"
 else
-  bad "AWS region not set" "echo 'AWS_REGION=us-east-1' >> .env.local"
+  export AWS_REGION="us-east-1"  # kit default; matches the Makefile
+  ok "region us-east-1 (default; set AWS_REGION in .env.local to change it)"
+fi
+if [[ -n "$profile_region" && "$profile_region" != "$AWS_REGION" ]]; then
+  warn "your AWS profile says ${profile_region} but the kit uses ${AWS_REGION}" \
+    "aws configure set region ${AWS_REGION}${profile_flag}   # so plain aws commands match the kit"
 fi
 
 # deny_list <resource-arn> <action...>: prints the actions IAM policy simulation does not allow.
@@ -121,7 +124,7 @@ if command -v aws >/dev/null 2>&1; then
       sim_fix="aws iam put-role-policy --role-name ${name} --policy-name doctor-check --policy-document '{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"iam:SimulatePrincipalPolicy\",\"iam:GetRole\"],\"Resource\":\"*\"}]}'   # run as an account admin"
     fi
 
-    region="${AWS_REGION:-${profile_region:-us-east-1}}"
+    region="${AWS_REGION}"
     qualifier="hnb659fds"
     bootstrapped=0
     if aws ssm get-parameter --name "/cdk-bootstrap/${qualifier}/version" --region "$region" >/dev/null 2>&1; then
