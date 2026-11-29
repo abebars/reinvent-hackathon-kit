@@ -7,3 +7,4 @@ One line per meaningful change on game day (the AgentStop hook appends here).
 - 14:05 infra: fallback-page and curl lines from bee-1 now share the demo session with Bee lines, so the ghosts keep the conversation
 - 14:29 device: Bee runbook: make bee-stream (reconnects on drops) and make bee-latency (times door, Bee and agent); docs say the wake word is now "ghost"
 - 14:35 device: bee-stream now pipes bee stream --json through bee_forward.py (the Bee CLI wants a body template for webhooks)
+- 14:43 device: noisy-room filters for the Bee forwarder (BEE_KEYWORDS=demo, BEE_SPEAKER)
