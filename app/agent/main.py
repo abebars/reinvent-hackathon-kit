@@ -3,6 +3,7 @@ from functools import lru_cache
 
 from bedrock_agentcore.runtime import BedrockAgentCoreApp
 from director import plan_turn
+from history import trim_history
 from memory.session import get_memory_session_manager
 from model.load import load_model
 from parse import parse_payload
@@ -70,6 +71,7 @@ def create_app():
 
             log.info(f"Invoking with session_id={session_id} and actor_id={actor_id}")
             agent = _get_agent(session_id, actor_id)
+            agent.messages[:] = trim_history(agent.messages)  # a long saved session must not slow the show
 
             async for event in agent.stream_async(agent_input):
                 if not isinstance(event, dict) or "event" not in event:
