@@ -33,7 +33,10 @@ Framing: "Couch Court TV", a live TV channel. Chyron along the bottom, "We'll be
 6. The twist and ending (one beat): the Bee testifies against our own team ("just hardcode the verdict"). A judge types the law "No team may hardcode verdicts", it compiles to Cedar live, and our own agent's next call is DENIED. We convict ourselves. "The only verdict we didn't hardcode is yours."
 
 Build order: AgentCore Gateway + Policy first (working allow/deny on one tool by 1:30). Then agents, then TV channel cards, then voting.
-Cut: separate discovery identities, multiple jury laws, LLM judge. Stretch only: remote-lock sentence.
+Cut: separate discovery identities, multiple jury laws, LLM judge.
+MUST-HAVE (from the 12:45 judge round, stolen from Avinash's Merge Court): the verdict is a real enforced action. Guilty -> Policy denies the defendant's `remote_press` tool; they press Back, nothing happens, the TV shows the raw DENY + request id. Not guilty -> the same call is allowed and the remote unlocks live. OBJECTION stays as a rules-of-evidence check on `present_evidence` inputs (e.g. timestamp, exhibit source), a real input-based Cedar condition.
+Stretch: the twist puts a real commit from our repo on trial and the agent's real `merge_pr` call is denied by the new law.
+Honesty: if script mode is used on stage, say so in one line.
 
 Must-have fallbacks:
 - Court record cache: Bee transcript and the Cedar allow/deny results from rehearsal stored in DynamoDB, replayed as "the court record" if Bee or Policy is slow.
