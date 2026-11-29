@@ -39,9 +39,26 @@ class Stage:
         self.actor_id = actor_id  # set for each turn, so the reply window belongs to whoever is talking
         self.asset_base = asset_base.rstrip("/")
         self.placeholders = placeholders
+        self._said: list[tuple[str, str]] = []  # (ghost id, normalised line) said in this turn
 
     def ghost(self, ghost_id: str) -> Ghost | None:
         return next((g for g in self.cast if g.id == ghost_id), None)
+
+    def begin_turn(self) -> None:
+        """A new presenter line starts a new turn. Lines said before it may be said again."""
+        self._said = []
+
+    @staticmethod
+    def _norm(text: str) -> str:
+        return " ".join("".join(c.lower() if c.isalnum() else " " for c in text).split())
+
+    def _is_repeat(self, ghost_id: str, text: str) -> bool:
+        """The same ghost saying the same line again in one turn, or the same line with a little added or dropped
+        (a '?' on the end, a tacked-on word). The model sometimes calls ghost_say twice for one thought."""
+        new = self._norm(text)
+        return any(
+            g == ghost_id and (new == old or new.startswith(old) or old.startswith(new)) for g, old in self._said
+        )
 
     def roster(self) -> list[dict]:
         return [g.summary() for g in self.cast]
@@ -77,6 +94,12 @@ class Stage:
         if ghost is None:
             return {"status": "error", "error": f"unknown ghost {ghost_id!r}. On stage: {[g.id for g in self.cast]}"}
         checked = check_line(ghost, emotion, text, asks)
+        if self._is_repeat(ghost.id, checked.text):
+            return {
+                "status": "duplicate",
+                "ghostId": ghost.id,
+                "note": "That ghost already said this line in this turn, so it was not sent again. Finish now.",
+            }
         audio_url = None
         try:
             audio_url = self.speaker.speak(ghost, checked.text)
@@ -98,6 +121,7 @@ class Stage:
             self._send(ghost, params)
         except ValueError as err:
             return {"status": "error", "error": f"the message was invalid and was not sent: {err}"}
+        self._said.append((ghost.id, self._norm(checked.text)))
         if checked.asks:
             self.state.open_reply_window(self.actor_id, ghost.id)
         result = {

@@ -19,6 +19,7 @@ FALLBACK_LINES = (
     "I would answer, but my lawyer is also dead.",
     "That line was haunted away by the compliance department.",
 )
+MIN_QUESTION_WORDS = 3
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 
 
@@ -65,4 +66,10 @@ def check_line(ghost: Ghost, emotion: str, text: str, asks: bool = False) -> Che
     if asks and not cleaned.endswith("?"):
         reasons.append("asks without a question mark")
         asks = False
+    if asks:
+        *earlier, last = _SENTENCE_END.split(cleaned)
+        if earlier and len(last.split()) < MIN_QUESTION_WORDS:  # a bare "Question?" tacked on the end
+            cleaned = " ".join(earlier)
+            reasons.append("dropped a stub question")
+            asks = False
     return Checked(cleaned, emotion, bool(asks), replaced=False, reasons=reasons)

@@ -19,6 +19,11 @@ RULES = """
   arrive, call `summon_ghosts`. Call `list_ghosts` if you are unsure who is on stage.
 - Every line is 25 words or fewer, funny, in that ghost's own voice, and consistent with its character file.
   Use its history and its grudges. Never contradict a character file.
+- Call `ghost_say` exactly ONCE per line, and never repeat or rephrase a line you have already sent. If you want a ghost
+  to ask a question, make it the final sentence of that same line (at least four words, a real question, never a bare
+  "Question?") and set asks=true on that one call.
+- Write fresh lines for each question. The character files' example lines show the style: reuse them only for
+  introductions.
 - Choose an emotion from that ghost's allowed emotions that fits the joke.
 - A ghost may ask the presenter ONE short, relevant, funny, safe question back. Set asks=true and end the text with a
   question mark. The question must be the LAST `ghost_say` of your turn: the system only listens for the answer when the
