@@ -83,6 +83,23 @@ Everything is in `docs/ws-contract.md`. In order of effort:
 - Play `audioUrl` with an `<audio>` element. If there is no `audioUrl`, you can speak `text` with the browser's `speechSynthesis`, using the `voice` hint. If neither works, just hold the line for the timer.
 - Sound comes out of the laptop. When you share the screen, either share the tab with its audio, or let the room hear the laptop's speakers.
 
+## Try it without the Bee: `ask.html`
+
+While the Bee link is being finished, **`web/dashboard/ask.html`** stands in for it. Type what the presenter would say, and it posts to the same API in the same shape the Bee does, so the wake word, the reply window and the demo session all behave as they will on stage.
+
+```bash
+cd web/dashboard && python3 -m http.server 8080
+# screen:  http://localhost:8080/tv.html?api=<ApiUrl>&device=firetv-1     (the page that shows the ghosts)
+# input:   http://localhost:8080/ask.html?api=<ApiUrl>                     (this page, in another window)
+```
+
+- **The six demo lines are buttons** (summon, introduce, a question, an answer, another question, decline). Each sends straight away. Or type your own.
+- **It tells you what happened.** A line with "ghost" or "spirits" in it wakes the agent. So does the first line after a ghost asks you something. Anything else only goes into the timeline, and the page says so.
+- **A banner shows when a ghost is waiting for your answer**, with the seconds left. That is the handler's reply window, read from the same timeline.
+- **"Wake the agent even without a wake word"** forces the agent to answer. Use it to test, not to rehearse.
+- **It never reads `/commands`**, so it cannot steal messages from the screen page. It only reads `/events`. Keep exactly one `tv.html` open per device id.
+- **Send one line at a time.** The reply window follows the *newest* ghost line, so a second line sent before the first scene has finished can close the window.
+
 ## Test without the agent
 
 Queue scripted messages on a test device and open the page on that device. It needs the DynamoDB table name (`aws dynamodb list-tables --profile hackathon --region us-east-1`):
@@ -92,10 +109,10 @@ python scripts/ghost_conductor.py puppet --table <TableName> --device firetv-2
 # page: http://localhost:8080/tv.html?api=<ApiUrl>&device=firetv-2
 ```
 
-And when the agent is deployed, rehearse the whole thing end to end:
+And when the agent is deployed, rehearse the whole thing end to end. The agent always sends to `firetv-1`, so use the default device here (and have your `tv.html` on `firetv-1` if you want to watch it). The conductor only reads the timeline, so it does not steal messages from the page:
 
 ```bash
-python scripts/ghost_conductor.py live --api <ApiUrl> --device firetv-2 --step
+python scripts/ghost_conductor.py live --api <ApiUrl> --step
 ```
 
 ## What today's `tv.html` does not do yet
