@@ -15,6 +15,9 @@ Why it wins
 - Entertaining: we put a judge on trial on stage, and the whole audience votes from their phones.
 - Technically novel: multi-agent debate (Strands agents-as-tools), Bedrock vision reads the evidence photo, AgentCore Memory keeps a criminal record, and the sentence is enforced by AgentCore Policy, not by the prompt. Laws written in plain English become Cedar.
 
+## Bee wearable: the star witness (added 12:16 PT)
+The Bee "overheard" the crime. The Prosecutor calls `subpoena_bee` and reads its transcript back as testimony, so one Amazon device snitches and the other holds the trial. Make a staged "crime" conversation with the Bee early (by 12:45) so it has time to sync. If no Bee API is reachable, paste the Bee app's summary into the Evidence box on the phone page. Decide which one by 1:00.
+
 ## Backup: Grown-Up Mode (House Rules, silly pack)
 The TV makes adults negotiate for their own screen time. The rule is set in plain English ("Ahmed gets 10 minutes of TV, documentaries only"), it becomes Policy, each OK press is a request, and exceptions go to the room's phones for a vote. Already designed in research/ideas-v3/house-rules-build-design.md, so it is the lowest risk swap if the courtroom slips. It shares 80% of the same build (phone page, approvals, Policy), so switching at 2:00 costs little.
 
