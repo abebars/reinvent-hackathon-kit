@@ -12,6 +12,7 @@ export type GhostState = (typeof GHOST_STATES)[number];
 export const LISTEN_MS_DEFAULT = 45000;
 export const POLICY_HOLD_MS_DEFAULT = 6000;
 export const TALK_HARD_CAP_MS = 30000;
+export const STALE_AFTER_MS = 120000;
 
 export type VoiceHint = { voiceId?: string; locale?: string; rate?: number; pitch?: number };
 
@@ -135,6 +136,11 @@ export function parseMessage(raw: unknown): ParseResult {
   const problem = paramsError(value.action as Action, value.params);
   if (problem) return { ok: false, error: problem };
   return { ok: true, message: value as unknown as ProtocolMessage };
+}
+
+/** True if a message is too old to play. A poll after the socket was down can hand over old queued messages. */
+export function isStale(message: { ts: number }, nowMs: number, maxAgeMs = STALE_AFTER_MS): boolean {
+  return nowMs - message.ts > maxAgeMs;
 }
 
 /** Sort order for messages: ts, then seq, then id. Use it with Array.sort. */

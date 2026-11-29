@@ -1,0 +1,145 @@
+"""The stage: what the agent can make the ghosts do. Every message is built and checked with contract.py.
+
+The tools in tools/ghost.py are thin wrappers over this class, so the logic is easy to test with fakes.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+
+import contract
+from cast import Ghost, load_cast_or_placeholders
+from guard import check_line
+from publish import Publisher, default_publisher
+from speaker import SPEAKER_ERRORS, Speaker, default_speaker
+from state import REPLY_WINDOW_SECONDS, StateStore, default_state_store
+
+log = logging.getLogger(__name__)
+
+
+class Stage:
+    def __init__(
+        self,
+        cast: list[Ghost],
+        publisher: Publisher,
+        speaker: Speaker,
+        state: StateStore,
+        *,
+        device_id: str = "firetv-1",
+        actor_id: str = "bee-1",
+        asset_base: str = "",
+        placeholders: bool = False,
+    ) -> None:
+        self.cast = cast
+        self.publisher = publisher
+        self.speaker = speaker
+        self.state = state
+        self.device_id = device_id
+        self.actor_id = actor_id  # set for each turn, so the reply window belongs to whoever is talking
+        self.asset_base = asset_base.rstrip("/")
+        self.placeholders = placeholders
+
+    def ghost(self, ghost_id: str) -> Ghost | None:
+        return next((g for g in self.cast if g.id == ghost_id), None)
+
+    def roster(self) -> list[dict]:
+        return [g.summary() for g in self.cast]
+
+    def _image_url(self, ghost: Ghost) -> str:
+        url = ghost.image_url
+        return f"{self.asset_base}{url}" if self.asset_base and url.startswith("/") else url
+
+    def _send(self, ghost: Ghost, params: dict) -> dict:
+        """Build the envelope, validate it, and publish it. Raises ValueError if the message is invalid."""
+        message = contract.envelope(self.device_id, "ghost", params)
+        problems = contract.validate(message, ghost.allowed_emotions)
+        if problems:
+            raise ValueError("; ".join(problems))
+        self.publisher.publish(message)
+        return message
+
+    def summon(self, ghost_ids: list[str] | None = None) -> dict:
+        """Make the ghosts appear on screen. All of them, or just the ones listed."""
+        wanted = [g for g in self.cast if not ghost_ids or g.id in ghost_ids]
+        if not wanted:
+            return {"status": "error", "error": f"no such ghosts. On stage: {[g.id for g in self.cast]}"}
+        for ghost in wanted:
+            params = contract.ghost_params(
+                "appear", ghost.id, ghost.default_emotion, name=ghost.name, image_url=self._image_url(ghost)
+            )
+            self._send(ghost, params)
+        return {"status": "sent", "ghosts": [g.id for g in wanted]}
+
+    def say(self, ghost_id: str, emotion: str, text: str, asks: bool = False) -> dict:
+        """Make one ghost speak a line, with a voice if one is set up. The line is checked first."""
+        ghost = self.ghost(ghost_id)
+        if ghost is None:
+            return {"status": "error", "error": f"unknown ghost {ghost_id!r}. On stage: {[g.id for g in self.cast]}"}
+        checked = check_line(ghost, emotion, text, asks)
+        audio_url = None
+        try:
+            audio_url = self.speaker.speak(ghost, checked.text)
+        except SPEAKER_ERRORS as err:  # a missing voice must never stop the show: send the text alone
+            log.warning("voice failed for %s: %s", ghost.id, err)
+        params = contract.ghost_params(
+            "talk",
+            ghost.id,
+            checked.emotion,
+            name=ghost.name,
+            image_url=self._image_url(ghost),
+            text=checked.text,
+            audio_url=audio_url,
+            asks=checked.asks,
+            listen_ms=REPLY_WINDOW_SECONDS * 1000 if checked.asks else None,
+            voice=ghost.voice_hint(),
+        )
+        try:
+            self._send(ghost, params)
+        except ValueError as err:
+            return {"status": "error", "error": f"the message was invalid and was not sent: {err}"}
+        if checked.asks:
+            self.state.open_reply_window(self.actor_id, ghost.id)
+        result = {
+            "status": "sent",
+            "ghostId": ghost.id,
+            "emotion": checked.emotion,
+            "asks": checked.asks,
+            "voice": audio_url is not None,
+        }
+        if checked.replaced or checked.reasons:
+            result["note"] = "; ".join(checked.reasons) + (
+                " (line replaced with a safe one)" if checked.replaced else ""
+            )
+        return result
+
+
+_stage: Stage | None = None
+
+
+def build_default_stage() -> Stage:
+    cast, placeholders = load_cast_or_placeholders()
+    if placeholders:
+        log.warning("No ghosts are defined in app/agent/ghosts/ghosts.json: using placeholder ghosts")
+    return Stage(
+        cast,
+        default_publisher(),
+        default_speaker(),
+        default_state_store(),
+        device_id=os.getenv("DEVICE_ID", "firetv-1"),
+        asset_base=os.getenv("ASSET_BASE_URL", ""),
+        placeholders=placeholders,
+    )
+
+
+def get_stage() -> Stage:
+    global _stage
+    if _stage is None:
+        _stage = build_default_stage()
+    return _stage
+
+
+def configure(stage: Stage | None) -> None:
+    """Replace the stage (tests), or pass None to rebuild it from the environment next time."""
+    global _stage
+    _stage = stage

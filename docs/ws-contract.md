@@ -49,7 +49,7 @@ Both code files are tested against the same samples, so the two sides cannot dri
 | `action` | string | What to do. One of the actions below. |
 | `params` | object | The details for that action. |
 
-**Order:** apply messages in order of `ts`, then `seq`, then `id`. **Unknown things:** ignore an unknown `action`, an unknown param, a bad `v` or invalid JSON, log it, and carry on. Never crash. A frame is at most 4 KB.
+**Order:** apply messages in order of `ts`, then `seq`, then `id`. **Stale messages:** drop a message whose `ts` is more than 2 minutes older than the TV's clock when it arrives. The queue hands each message over once, so a poll after the socket was down can deliver old lines, and replaying them would restart a finished scene. **Unknown things:** ignore an unknown `action`, an unknown param, a bad `v` or invalid JSON, log it, and carry on. Never crash. A frame is at most 4 KB.
 
 ## The actions
 
