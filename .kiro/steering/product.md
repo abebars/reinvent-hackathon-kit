@@ -19,29 +19,25 @@ inclusion: always
 
 ## Our one-sentence pitch
 
-Couch Court: the Bee wearable overhears the crime, the Fire TV holds the trial, the audience is the jury, and AgentCore Policy makes the sentence real by locking the guilty person's remote. "The model argues. The law decides."
+Couch Court: the Bee wearable overhears the crime, the Fire TV holds the trial on "Couch Court TV", the audience is the jury, and the judge is AgentCore Policy, not a model. "The model argues. The law decides."
 
-## The one flow we demo (and nothing else)
+## The one flow we demo (cut-down, after the 12:30 judge round)
 
-1. Someone scans the QR code on the TV and files a petty case from their phone (`court.html`), optionally with a photo.
-2. The Prosecutor calls `subpoena_bee` and reads back what the Bee "overheard" as testimony, plus `read_evidence` on the photo (Bedrock vision). The Defense argues back. The Judge sums up. Each turn is a full-screen card on the Fire TV.
-3. The remote runs the courtroom: OK = gavel, Back = "OBJECTION!" (interrupts, the other side must answer), Play/Pause = "Order in the court", D-pad left/right = plead guilty / not guilty.
-4. The audience votes Guilty / Not guilty on their phones for 20 seconds; the tally fills the TV.
-5. The Judge sentences ("No OK button for 5 minutes"). The defendant presses OK and the TV turns red: denied by AgentCore Policy, with the Cedar line on screen.
-6. Twist: the jury passes a law in plain English ("No spoilers after 9 pm"); it becomes Cedar and is enforced from then on.
+Framing: "Couch Court TV", a live TV channel. Chyron along the bottom, "We'll be right back" commercial-break cards cover agent latency, D-pad switches between the Prosecution feed, Defense feed and Jury cam.
 
-## The devices
+1. Cold open: a teammate "steals" a judge's water on stage (judge asked in advance). The Bee is "Exhibit B". Its transcript (pasted summary by default, API only as a bonus) is read back with timestamps.
+2. Two Strands agents argue on the TV: Prosecutor and Defense. Defense opening is pre-scripted; only the OBJECTION round is live.
+3. THE JUDGE IS CEDAR, NOT AN LLM. Every ruling is an AgentCore Policy decision on the agent's tool call, shown raw on screen (decision, policy text, request id).
+4. Back on the remote = OBJECTION: the opposing agent's last tool call is re-run through Policy. Sustained only if Cedar actually denies it.
+5. Audience votes guilty / not guilty on phones; tally on TV.
+6. The twist and ending (one beat): the Bee testifies against our own team ("just hardcode the verdict"). A judge types the law "No team may hardcode verdicts", it compiles to Cedar live, and our own agent's next call is DENIED. We convict ourselves. "The only verdict we didn't hardcode is yours."
 
-- Fire TV on Vega OS: `devices/vega/app`, browser twin `web/dashboard/tv.html` (Silk fallback). New card types: `verdict`, `tally`, `denied`, `objection`.
-- Bee wearable (the star witness): `subpoena_bee(query)` tool. If a Bee API is reachable, call it. Fallback that needs no API: paste the Bee app's conversation summary into the "Evidence" box on `court.html`, stored as the case's testimony. Decide by 1:00 which one we use.
+Build order: AgentCore Gateway + Policy first (working allow/deny on one tool by 1:30). Then agents, then TV channel cards, then voting.
+Cut: separate discovery identities, multiple jury laws, LLM judge. Stretch only: remote-lock sentence.
 
-## Seats
-
-1. Agent: `app/agent/court.py` (Judge agent with Prosecutor and Defense as agents-as-tools, max 3 cards), tools `subpoena_bee`, `read_evidence`, Memory for criminal records.
-2. TV: card types + remote mapping in `hackkit.ts::applyCommand` / `App.tsx` and `tv.html`, courtroom theme, QR on idle.
-3. Phone + API: `web/dashboard/court.html`; `POST /cases`, `POST /votes`, `GET /court` in `services/device_api/handler.py`.
-4. Infra + Policy: AgentCore Gateway, mock tools Lambda (`press_ok`, `sentence`), Policy forbidding `press_ok` while a sentence is active, jury laws via `agentcore gateway policy generate`. Fallback: Lambda checks the sentence row (say so honestly).
-5. Story + QA: seed cases, Bee "crime" recording made early, demo script, pitch, architecture slide, submission, rehearsals.
+Must-have fallbacks:
+- Court record cache: Bee transcript and the Cedar allow/deny results from rehearsal stored in DynamoDB, replayed as "the court record" if Bee or Policy is slow.
+- Hidden script mode: a secret remote combo switches every agent turn to pre-generated lines timed to the script. Rehearse the switch twice.
 
 ## Backup: Grown-Up Mode
 
