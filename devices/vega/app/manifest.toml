@@ -1,0 +1,26 @@
+# Vega app manifest. Package id must be unique on the device; change "hackkit" if two teams share a TV.
+schema-version = 1
+
+[package]
+title = "Hack Kit TV"
+version = "0.1.0"
+id = "com.hackkit.tv"
+
+[os.version]
+min = "2.0"
+target = "2.0"
+
+[components]
+[[components.interactive]]
+id = "com.hackkit.tv.main"
+runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_4@IReactNativeKepler_0"
+launch-type = "singleton"
+categories = ["com.amazon.category.main"]
+
+# The app calls our API over HTTPS.
+[wants]
+[[wants.service]]
+id = "com.amazon.network.service"
+
+[[wants.service]]
+id = "com.amazon.inputd.service"

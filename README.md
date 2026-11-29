@@ -67,7 +67,7 @@ Open the `DashboardUrl` (from `agentcore status`) to watch it all happen. Show t
 
 | Kiro feature | What we ship |
 |---|---|
-| Steering `.kiro/steering/` | Always: `product.md` (the prompt, criteria, one flow), `tech.md`, `structure.md`, `team-memory.md` (shared lessons, see below). By file: `strands-agent.md`, `cdk.md`. Manual: `#device-alexa`, `#device-firetv`, `#device-iot`, `#device-unknown`. Auto: `pitch.md` |
+| Steering `.kiro/steering/` | Always: `product.md` (the prompt, criteria, one flow), `tech.md`, `structure.md`, `team-memory.md` (shared lessons, see below). By file: `strands-agent.md`, `cdk.md`. Always: `#device-firetv` (the confirmed device). Manual: `#device-alexa`, `#device-iot`, `#device-unknown`. Auto: `pitch.md` |
 | Skills `.kiro/skills/` | `game-day-kickoff`, `deploy`, `add-agent-tool`, `add-device-adapter`, `update-architecture`, `submission-pack`, `secrets-check`, `demo-check`, `voice-on-agentcore`, `remember` |
 | Role agents `.kiro/agents/` | `agent-builder`, `device`, `infra`, `story`, each scoped to its folders with deny rules for force-push, stack deletion and reading secrets |
 | Hooks `.kiro/hooks/` | Team sync check at session start, lint on save, tests after each spec task, secrets scan after writes, goal reminder at session start, changelog on agent stop, manual demo smoke test |

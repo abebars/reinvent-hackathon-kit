@@ -10,6 +10,8 @@ Rules: one dated line per entry, append only, never edit someone else's line (st
 
 ## Decisions (what we chose, and why in a few words)
 
+- 2026-11-28 · The device is Fire TV on Vega OS (announced at the Meet & Greet). Build on `devices/vega/app/`.
+
 ## Gotchas (what broke, and the fix)
 
 ## Facts (device ids, resource names, commands that work)

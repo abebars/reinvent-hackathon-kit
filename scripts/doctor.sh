@@ -27,7 +27,7 @@ version_at_least() { # version_at_least <have> <want>
 echo "Tools"
 need git "install git"
 need python3 "install Python 3.12+"
-need node "install Node 20+"
+need node "install Node 22+"
 need npm "comes with Node"
 need uv "https://docs.astral.sh/uv/"
 need aws "install AWS CLI v2"
@@ -42,8 +42,17 @@ if command -v python3 >/dev/null 2>&1; then
 fi
 if command -v node >/dev/null 2>&1; then
   nodev=$(node -v | tr -d v)
-  version_at_least "$nodev" "20.0.0" && ok "node $nodev" || bad "node $nodev, need 20+"
+  version_at_least "$nodev" "22.0.0" && ok "node $nodev" || bad "node $nodev, need 22+ (Vega apps require it)"
 fi
+
+echo "Fire TV (Vega)"
+case "$(uname -s)" in
+  Darwin|Linux) ok "OS $(uname -s) can run the Vega SDK" ;;
+  *) warn "Vega SDK runs on macOS or Linux only: on this laptop, work on the agent/infra or use web/dashboard/tv.html" ;;
+esac
+command -v vega >/dev/null 2>&1 && ok "vega CLI $(vega --version 2>/dev/null | head -1)" || warn "vega CLI missing: see devices/vega/README.md (needed only on device laptops)"
+[[ -d devices/vega/app/node_modules ]] && ok "Vega app deps installed" || warn "Vega app deps missing: cd devices/vega/app && npm install"
+grep -q "REPLACE-ME" devices/vega/app/src/config.ts 2>/dev/null && warn "Vega app has no API URL yet: make vega-config" || ok "Vega app API URL set"
 
 echo "AWS"
 if [[ -z "${AWS_REGION:-}" ]]; then
