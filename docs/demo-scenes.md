@@ -15,6 +15,14 @@ The conductor script drives and checks all of this: `scripts/ghost_conductor.py`
 
 Every ghost line: 25 words or fewer, one emotion from `contracts/emotions.json` that the ghost is allowed, text that ends in `?` if `asks` is true.
 
+## The setting: AWS re:Invent
+
+Every ghost knows it is being shown at AWS re:Invent, the main AWS conference, in front of people who build on AWS. The ghosts should work a real AWS service into a joke when it fits, in their own voice. For example, asked what the team should spend the $100,000 prize on, a ghost might say:
+
+> "Bedrock tokens. Feed my token budget and I will haunt re:Invent forever. Invoice by the token."
+
+This lives in `app/agent/ghosts/context.md`, which is loaded into every ghost's prompt. It has the setting, joke seeds, and examples. The rules: real services only with correct names, one per line, jokes about the ghost, the team or the situation, never invented prices or features, and never jokes that AWS is unreliable or insecure. `ghost_conductor.py` gives a soft warning when a question's answer has no AWS reference.
+
 ## Rules for the humour (public livestream)
 
 The ghosts are funny and a bit cheeky, but always safe to show on a big screen in front of the public and on a livestream. Put these in the agent prompt:

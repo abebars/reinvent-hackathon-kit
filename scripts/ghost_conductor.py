@@ -42,6 +42,37 @@ MAX_WORDS = 25
 DEFAULT_GHOST_COUNT = 3
 # A last-line safety net for the livestream. The real filter is the agent prompt plus Bedrock Guardrails.
 BLOCKED = ("fuck", "shit", "bitch", "bastard", "asshole")
+# The ghosts know they are at re:Invent and should work an AWS joke in when it fits (a soft check).
+AWS_TERMS = (
+    "aws",
+    "amazon",
+    "re:invent",
+    "reinvent",
+    "s3",
+    "glacier",
+    "lambda",
+    "ec2",
+    "bedrock",
+    "agentcore",
+    "kiro",
+    "nova",
+    "polly",
+    "dynamodb",
+    "cloud",
+    "region",
+    "availability zone",
+    "savings plan",
+    "free tier",
+    "cost explorer",
+    "token",
+    "bill",
+    "stack",
+    "serverless",
+    "multi-az",
+    "cloudformation",
+    "cdk",
+    "strands",
+)
 PLACEHOLDER_GHOSTS = [
     {"id": "ghost-a", "name": "Ghost A", "defaultEmotion": "smug"},
     {"id": "ghost-b", "name": "Ghost B", "defaultEmotion": "weary"},
@@ -209,6 +240,9 @@ def evaluate(scene: str, commands: list[dict], ctx: dict) -> list[tuple[str, str
             if known and command["params"].get("ghostId") not in known:
                 results.append(("FAIL", "the answering ghost was never summoned"))
         results.append(("PASS" if any_asks(commands) else "WARN", "the ghost asked a question back"))
+        said = " ".join(str(c["params"].get("text", "")) for c in talks).lower()
+        has_aws = any(term in said for term in AWS_TERMS)
+        results.append(("PASS" if has_aws else "WARN", "an AWS joke worked in (the ghosts know they are at re:Invent)"))
     elif scene == "answer":
         results.append(("PASS" if 1 <= len(talks) <= 3 else "FAIL", f"{len(talks)} ghost lines (expected 1 to 3)"))
         for command in talks:
@@ -343,7 +377,17 @@ def scripted_commands(device: str, ghosts: list[dict], emotions: dict) -> list[t
     return [
         ("summon", appear),
         ("introduce", intros),
-        ("question", [talk(first, "delighted", "Snacks. All of it. Who is paying for the snacks?", asks=True)]),
+        (
+            "question",
+            [
+                talk(
+                    first,
+                    "delighted",
+                    "Snacks, plus a Bedrock token budget so I live forever. Who is paying for the snacks?",
+                    asks=True,
+                )
+            ],
+        ),
         (
             "answer",
             [
@@ -441,7 +485,7 @@ def make_fake_api(ghosts: list[dict], wake: str, broken: bool) -> HTTPServer:
                 say(ghosts[0], "A dinner! I hope there is cake.", "smug")
                 say(ghosts[1], "Nobody has fed me since 1890.", "indignant")
             else:
-                say(ghosts[0], "Snacks. Who is paying for the snacks?", "delighted", asks=True)
+                say(ghosts[0], "Snacks, or Bedrock tokens. Who is paying for the snacks?", "delighted", asks=True)
                 state["awaiting"] = True
                 if broken:  # a broken agent lets a second ghost answer the same question
                     say(ghosts[1], "I disagree entirely.", "indignant")

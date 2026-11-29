@@ -7,6 +7,7 @@
 - **The agent (piece 3)** loads `ghosts.json` and each ghost's character file. The router picks the ghost that fits the question, and the reply is written in that ghost's voice from its file. Build and test the router against the registry so it works with whatever ghosts are added. Tests use a fake ghost.
 - **The TV (piece 5)** never reads these files. It gets everything in the `ghost` command: `ghostId`, `name`, `imageUrl`, `emotion`, `text`. It draws the emotion from `contracts/emotions.json`.
 - **Polly** uses the ghost's `voice` entry.
+- **`context.md`** is the stage setting shared by every ghost (AWS re:Invent, the audience, how to joke about AWS services). Add it to every ghost's system prompt, after the character file.
 
 ## What the agent must return
 
