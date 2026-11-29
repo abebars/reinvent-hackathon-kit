@@ -181,7 +181,7 @@ if command -v aws >/dev/null 2>&1; then
       fi
     fi
 
-    model="${MODEL_ID:-global.anthropic.claude-sonnet-5-5}"
+    model="${MODEL_ID:-us.amazon.nova-2-lite-v1:0}"
     if aws bedrock list-inference-profiles --query "inferenceProfileSummaries[].inferenceProfileId" --output text 2>/dev/null | tr '\t' '\n' | grep -qx "$model" \
       || aws bedrock list-foundation-models --query "modelSummaries[].modelId" --output text 2>/dev/null | tr '\t' '\n' | grep -qx "$model"; then
       ok "Bedrock model $model is listed (Anthropic models also need the one-time use-case form in the Bedrock playground)"
