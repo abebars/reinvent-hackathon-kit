@@ -51,6 +51,7 @@ test('Ahmed\'s real lines fire each scene in order', () => {
   show.reset();
   const lines = [
     'Fair warning: the ghosts are on a tight schedule today, so tonight\'s séance is a simulation.',
+    'Imagine game night where the TV plays back. That\'s Ghost Channels.',
     'I call upon the ghosts here present.',
     'Meet the afterlife\'s least productive team.',
     'Introduce yourself, ghosts.',
@@ -63,6 +64,7 @@ test('Ahmed\'s real lines fire each scene in order', () => {
     'Ghary, you\'ve been wanting the remote all day.',
     'Spirits, you may enter.',
     'The Bee is the ear. API Gateway and Lambda are the door.',
+    'Tonight it\'s a séance. Next week it\'s a murder mystery, a roast, or trivia with your dead coworkers. Same Bee, same TV, new ghosts.',
   ];
   for (const line of lines) { t += 10000; show.hear(line); }
   assert.deepEqual(moves, ['dark', 'summon', 'introduce', 'money', 'answer', 'second', 'decline', 'possess', 'consent', 'close']);
