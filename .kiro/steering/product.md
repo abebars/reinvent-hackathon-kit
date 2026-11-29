@@ -23,6 +23,10 @@ Full plan: `docs/ideas/ghost-channels.md` (Lyndon, PR #8). Suggested upgrades an
 
 Someone says "Spirits, who's haunting this room?" near the Bee. The Fire TV summons petty, fictional ghosts, shows them as characters, and they answer out loud in their own Polly voices.
 
+## The one flow we demo
+
+See "Optimized flow" in `docs/ghost-channels-upgrades.md`: Summon -> judge question -> interruption -> possession blocked by Policy then allowed by the exorcism line -> ghost quotes a judge -> close.
+
 ## The devices
 
 - Bee wearable: the ear. Bee CLI stream -> `bee_adapter.py` -> `POST /events`, wake phrase "Spirits, ...". Fallback: typed or Nova Sonic question from a laptop/phone page.
