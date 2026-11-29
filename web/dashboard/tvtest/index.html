@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV Check</title>
+<!--
+  Fire TV check for Ghost Channels. Open on the Fire TV (Silk browser) to see what the TV can do
+  before we build on it: text-to-speech, MP3 audio (Polly), remote keys, images, animation.
+  Use the remote: Up/Down to move, Select (centre) to press. Every key press is logged on screen.
+-->
+<style>
+  :root { --g:#7CFFB2; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; }
+  body { background:#0B1410; color:#fff; font-family: system-ui, sans-serif; padding:4vh 5vw; display:grid;
+         grid-template-columns: 1.1fr 1fr; gap:3vw; font-size:2.6vh; }
+  h1 { color:var(--g); margin:0 0 2vh; font-size:4.4vh; }
+  button { display:block; width:100%; text-align:left; font:inherit; font-size:3vh; font-weight:700; margin:0 0 1.4vh;
+           padding:1.6vh 2vw; border-radius:14px; border:4px solid #2c4a3b; background:#13261d; color:#fff; }
+  button:focus { outline:none; border-color:var(--g); box-shadow:0 0 30px var(--g); transform:scale(1.02); }
+  .row { display:flex; justify-content:space-between; gap:1vw; padding:.7vh 0; border-bottom:1px solid #1d3329; }
+  .ok { color:#06D6A0; font-weight:800; } .bad { color:#EF476F; font-weight:800; } .wait { color:#FFD166; font-weight:800; }
+  #keys { font-family: ui-monospace, monospace; font-size:2.2vh; color:#C8E6D4; height:18vh; overflow:hidden; }
+  #ghost { height:26vh; display:block; margin:1vh auto; animation: float 3s ease-in-out infinite; filter: drop-shadow(0 0 2vh var(--g)); }
+  @keyframes float { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-2vh); } }
+  small { color:#8AA595; }
+</style>
+</head>
+<body>
+<div>
+  <h1>📺 Fire TV check</h1>
+  <button id="b-speak">1. Speak with the TV's own voice</button>
+  <button id="b-audio">2. Play a Polly MP3 (Lagatha)</button>
+  <button id="b-anim">3. Talking animation (mouth frames)</button>
+  <button id="b-full">4. Open the ghost show (ghost-talk.html)</button>
+  <small>Remote: Up/Down to move, Select to press. Tell Claude what each row says.</small>
+  <h1 style="margin-top:3vh;font-size:3vh">Remote keys</h1>
+  <div id="keys">Press any remote button…</div>
+</div>
+<div>
+  <div class="row"><span>Browser</span><span id="r-ua" class="wait">…</span></div>
+  <div class="row"><span>Screen</span><span id="r-screen" class="wait">…</span></div>
+  <div class="row"><span>Speech (text-to-speech)</span><span id="r-tts" class="wait">checking…</span></div>
+  <div class="row"><span>English voices</span><span id="r-voices" class="wait">…</span></div>
+  <div class="row"><span>MP3 audio</span><span id="r-audio" class="wait">press 2</span></div>
+  <div class="row"><span>Ghost images</span><span id="r-img" class="wait">loading…</span></div>
+  <div class="row"><span>Mouth frames</span><span id="r-frames" class="wait">loading…</span></div>
+  <div class="row"><span>Remote keys seen</span><span id="r-keys" class="wait">none yet</span></div>
+  <img id="ghost" src="../ghosts/lagatha.png" alt="Lagatha">
+</div>
+<script>
+  const $ = id => document.getElementById(id);
+  const set = (id, text, cls) => { const e = $(id); e.textContent = text; e.className = cls; };
+  const report = {};                                    // also logged, so it can be read from a laptop console
+
+  set('r-ua', (navigator.userAgent.match(/(Silk\/[\d.]+|AFT\w+|Chrome\/[\d.]+)/g) || [navigator.userAgent.slice(0, 40)]).join(' '), 'ok');
+  set('r-screen', `${innerWidth}×${innerHeight} @${devicePixelRatio}x`, 'ok');
+
+  // Speech
+  const hasTTS = 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function';
+  const listVoices = () => {
+    if (!hasTTS) return set('r-voices', 'n/a', 'bad');
+    const vs = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang));
+    set('r-voices', vs.length ? `${vs.length}: ${vs.slice(0, 4).map(v => v.name).join(', ')}${vs.length > 4 ? '…' : ''}` : '0 (yet)', vs.length ? 'ok' : 'wait');
+    report.voices = vs.map(v => `${v.name} (${v.lang})`);
+  };
+  set('r-tts', hasTTS ? 'available (press 1 to hear it)' : 'NOT available', hasTTS ? 'wait' : 'bad');
+  if (hasTTS) { listVoices(); speechSynthesis.onvoiceschanged = listVoices; setTimeout(listVoices, 1500); }
+  $('b-speak').onclick = () => {
+    if (!hasTTS) return set('r-tts', 'NOT available', 'bad');
+    const u = new SpeechSynthesisUtterance('Hello from the haunted TV. If you hear this, the TV can speak by itself.');
+    u.onstart = () => set('r-tts', 'speaking… did you hear it?', 'wait');
+    u.onend = () => set('r-tts', 'spoke (onend fired)', 'ok');
+    u.onerror = e => set('r-tts', `error: ${e.error || 'unknown'}`, 'bad');
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+    setTimeout(() => { if ($('r-tts').textContent.startsWith('available')) set('r-tts', 'no start event: probably silent', 'bad'); }, 3000);
+  };
+
+  // MP3 audio
+  $('b-audio').onclick = () => {
+    const a = new Audio('lagatha-test.mp3');
+    set('r-audio', 'loading…', 'wait');
+    a.oncanplay = () => set('r-audio', 'loaded, playing…', 'wait');
+    a.onplaying = () => set('r-audio', 'playing: did you hear Lagatha?', 'ok');
+    a.onended = () => set('r-audio', 'played to the end', 'ok');
+    a.onerror = () => set('r-audio', `cannot load/play (code ${a.error && a.error.code})`, 'bad');
+    a.play().catch(err => set('r-audio', `blocked: ${err.name} (press again?)`, 'bad'));
+  };
+
+  // Images and frames
+  const g = $('ghost');
+  g.onload = () => set('r-img', 'loaded', 'ok'); g.onerror = () => set('r-img', 'FAILED', 'bad');
+  const frames = ['', '-talk1', '-talk2', '-blink'].map(f => `../ghosts/lagatha${f}.png`);
+  Promise.all(frames.map(src => new Promise(res => { const i = new Image(); const t = performance.now();
+    i.onload = () => res(performance.now() - t); i.onerror = () => res(-1); i.src = src; })))
+    .then(ms => { const bad = ms.filter(x => x < 0).length;
+      set('r-frames', bad ? `${bad} failed` : `4 loaded in ${Math.round(Math.max(...ms))} ms`, bad ? 'bad' : 'ok'); });
+  $('b-anim').onclick = () => {
+    let k = 0; const seq = [1, 2, 1, 0, 1, 2, 2, 1, 0, 3, 0];
+    const t = setInterval(() => { g.src = frames[seq[k++]]; if (k >= seq.length) { clearInterval(t); g.src = frames[0]; } }, 130);
+  };
+  $('b-full').onclick = () => { location.href = '../ghost-talk.html'; };
+
+  // Remote keys
+  const seen = new Set(), log = [];
+  addEventListener('keydown', e => {
+    seen.add(e.key || e.keyCode);
+    log.unshift(`key="${e.key}" code="${e.code}" keyCode=${e.keyCode}`); log.length = Math.min(log.length, 7);
+    $('keys').innerHTML = log.join('<br>');
+    set('r-keys', [...seen].join(', '), 'ok');
+  });
+
+  // D-pad focus, in case the browser doesn't move focus between buttons by itself.
+  const buttons = [...document.querySelectorAll('button')];
+  addEventListener('keydown', e => {
+    const i = buttons.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown') { buttons[Math.min(buttons.length - 1, i + 1)].focus(); e.preventDefault(); }
+    if (e.key === 'ArrowUp') { buttons[Math.max(0, i - 1)].focus(); e.preventDefault(); }
+  });
+  buttons[0].focus();
+  setInterval(() => console.log('[tv-check]', JSON.stringify(report)), 10000);
+</script>
+</body>
+</html>
