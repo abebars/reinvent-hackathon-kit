@@ -7,3 +7,8 @@ One line per meaningful change on game day (the AgentStop hook appends here).
 - 14:05 infra: fallback-page and curl lines from bee-1 now share the demo session with Bee lines, so the ghosts keep the conversation
 - 14:58 device: fully simulated séance page (web/dashboard/seance.html): ghosts, policy cards, flicker and cursor render on the TV, and Ahmed's spoken cue words move the show along (Bee, laptop mic or remote)
 - 14:47 story: closing card on the séance page now sells it as game night where the TV plays back
+- 14:31 infra: audioUrl limit 1000 -> 4096 in the contract (presigned Polly URLs were 1,450+ chars, so ghosts could not speak)
+- 14:29 device: Bee runbook: make bee-stream (reconnects on drops) and make bee-latency (times door, Bee and agent); docs say the wake word is now "ghost"
+- 14:35 device: bee-stream now pipes bee stream --json through bee_forward.py (the Bee CLI wants a body template for webhooks)
+- 14:43 device: noisy-room filters for the Bee forwarder (BEE_KEYWORDS=demo, BEE_SPEAKER)
+- 14:40 infra: agent call from the device API waits up to 110 s (was 60 s, a summon timed out during a deploy) and never retries

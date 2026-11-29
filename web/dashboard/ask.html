@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ask the Ghosts</title>
+<!--
+  A stand-in for the Bee. Type what the presenter would say, and it goes to the same API the Bee posts to, in the same
+  shape, so the wake word, the reply window and the demo session all behave exactly as they will on stage.
+  Open it next to tv.html (the screen) to watch the ghosts react.   See docs/browser-front-end.md.
+  Open:  ask.html?api=<ApiUrl>      (on the deployed dashboard, the API URL comes from config.json)
+  It only READS the timeline (GET /events). It never reads /commands, so it cannot steal messages from the TV page.
+-->
+<style>
+  :root { --bg:#0b1410; --panel:#13241c; --line:#24382d; --text:#e8f3ec; --muted:#8fa89a; --glow:#7cffb2; --warn:#ffb86b; --bad:#ff7b7b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { display:flex; justify-content:space-between; align-items:center; padding:14px 20px; border-bottom:1px solid var(--line); }
+  h1 { margin:0; font-size:20px; } h2 { font-size:15px; color:var(--muted); font-weight:600; margin:22px 0 8px; }
+  main { max-width:820px; margin:0 auto; padding:16px 20px 60px; }
+  #status { font-size:13px; color:var(--muted); }
+  #waiting { background:#2a2410; border:1px solid var(--warn); color:var(--warn); padding:10px 14px; border-radius:10px; margin-bottom:12px; }
+  textarea { width:100%; min-height:84px; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px; font:inherit; resize:vertical; }
+  textarea:focus, button:focus-visible { outline:2px solid var(--glow); outline-offset:2px; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:10px; }
+  button { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:9px; padding:9px 14px; font:inherit; cursor:pointer; }
+  button.primary { background:var(--glow); color:#06140d; border-color:var(--glow); font-weight:600; }
+  button:disabled { opacity:.5; cursor:default; }
+  label { color:var(--muted); font-size:14px; }
+  #sent { min-height:22px; margin:10px 0 0; font-size:14px; } .ok { color:var(--glow); } .note { color:var(--warn); } .bad { color:var(--bad); }
+  ol { list-style:none; margin:0; padding:0; }
+  li { padding:9px 12px; border:1px solid var(--line); border-radius:10px; margin-bottom:8px; background:var(--panel); }
+  li small { color:var(--muted); display:block; }
+  li.you { border-color:#3b5f7a; } li.ghost { border-color:var(--glow); } li.err { border-color:var(--bad); }
+  .chip { display:inline-block; font-size:12px; padding:1px 8px; border-radius:999px; background:#1d3a2b; color:var(--glow); margin-left:6px; }
+  .ask { color:var(--warn); font-weight:600; }
+</style>
+</head>
+<body>
+<header><h1>Ask the Ghosts <span style="color:var(--muted);font-weight:400">(stands in for the Bee)</span></h1><span id="status">connecting…</span></header>
+<main>
+  <div id="waiting" hidden></div>
+  <form id="form">
+    <textarea id="line" placeholder='Say it like the presenter would. For example: "Ghosts, what should we spend the $100,000 prize on?"' autofocus></textarea>
+    <div class="row">
+      <button class="primary" id="send" type="submit">Send as the Bee</button>
+      <label><input type="checkbox" id="force"> Wake the agent even without a wake word</label>
+    </div>
+  </form>
+  <p id="sent"></p>
+  <h2>The demo lines (each sends straight away)</h2>
+  <div class="row" id="quick"></div>
+  <h2>What happened (newest first)</h2>
+  <ol id="log"></ol>
+</main>
+<script>
+(async () => {
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const device = params.get('device') || 'firetv-1';          // which TV the ghost lines are for
+  let api = params.get('api');
+  if (!api) { try { api = (await (await fetch('config.json', { cache: 'no-store' })).json()).apiUrl; } catch (_) {} }
+  if (!api) { $('status').textContent = 'No API URL. Open with ?api=<ApiUrl>'; $('send').disabled = true; return; }
+  api = api.replace(/\/+$/, '');
+  const REPLY_WINDOW_MS = 45000;                              // the handler's reply window
+
+  const LINES = [
+    ['1 Summon', 'I call upon the ghosts here present.'],
+    ['2 Introduce', 'Introduce yourself, ghosts.'],
+    ['3 Ask a question', 'Ghosts, what should we spend the $100,000 prize on today?'],
+    ['4 Answer a ghost', 'A very large team dinner, obviously.'],
+    ['5 Another question', 'Ghosts, which of you is the best dressed?'],
+    ['6 Decline', "Hey, I'm not answering that. I'm the one asking the questions here."],
+  ];
+  const text = (tag, t, cls) => Object.assign(document.createElement(tag), { textContent: t, className: cls || '' });
+
+  async function send(line) {
+    line = (line || '').trim();
+    if (!line) return;
+    $('send').disabled = true; $('sent').className = ''; $('sent').textContent = 'Sending…';
+    // The same body the Bee command-line tool posts. The handler decides whether it wakes the agent.
+    let body = { type: 'new-utterance', data: { utterance: { text: line, speaker: 'presenter' }, conversation_uuid: 'ask-page' } };
+    if ($('force').checked) {   // the typed-fallback shape: always wakes the agent (contracts/ask-fallback.json)
+      body = { deviceId: 'bee-1', kind: 'bee.utterance', data: { text: line }, askAgent: true,
+               prompt: `Someone near the Bee said: "${line}". Answer as the right ghost and show it on firetv-1.` };
+    }
+    try {
+      const res = await fetch(`${api}/events`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const out = await res.json();
+      if (out.queued || out.reply != null) {
+        $('sent').className = 'ok'; $('sent').textContent = 'Sent. The agent was woken and is working on it. Watch the log and the TV.';
+      } else {
+        $('sent').className = 'note';
+        $('sent').textContent = 'Sent, but it only went into the timeline: no wake word ("ghost" or "spirits") and no ghost is waiting for an answer. Add "ghosts," to the line, or tick the box.';
+      }
+      $('line').value = '';
+    } catch (err) {
+      $('sent').className = 'bad'; $('sent').textContent = `Could not send: ${err.message}`;
+    }
+    $('send').disabled = false; $('line').focus(); poll();
+  }
+
+  $('form').addEventListener('submit', e => { e.preventDefault(); send($('line').value); });
+  $('line').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send($('line').value); } });
+  LINES.forEach(([label, line]) => {
+    const b = text('button', label); b.type = 'button'; b.title = line; b.addEventListener('click', () => send(line)); $('quick').append(b);
+  });
+
+  // ---- the timeline: read only ----
+  const shown = new Set();
+  const LABELS = { appear: 'appears', idle: 'goes quiet', leave: 'leaves' };
+  function describe(e) {
+    const d = e.data || {};
+    if (e.kind === 'bee.utterance') { const li = text('li', `You: “${d.text}”`, 'you'); li.append(text('small', d.woke ? 'woke the agent' : 'stored only (did not wake the agent)')); return li; }
+    if (e.kind === 'command.ghost') {
+      if (e.deviceId !== device) return null;
+      const who = d.name || d.ghostId || 'ghost';
+      if (d.state !== 'talk') return text('li', `👻 ${who} ${LABELS[d.state] || d.state}`, 'ghost');
+      const li = text('li', '', 'ghost');
+      li.append(text('strong', who), text('span', d.emotion || '', 'chip'), document.createTextNode(`  “${d.text}”`));
+      if (d.asks) li.append(text('small', '❓ asks you a question: answer it next', 'ask'));
+      if (d.audioUrl) li.append(text('small', '🔊 has a voice'));
+      return li;
+    }
+    if (e.kind === 'agent.error') return text('li', `Agent error: ${d.error || ''} ${d.message || ''}`, 'err');
+    if (e.kind === 'agent.reply' && d.text) { const li = text('li', ''); li.append(text('small', `Agent’s note (not shown on the TV): ${String(d.text).slice(0, 160)}`)); return li; }
+    return null;
+  }
+  // The handler's rule: the newest ghost line asked a question, recently, and no line has answered it yet.
+  function waitingFor(events) {
+    for (const e of events) {                                  // newest first
+      const d = e.data || {};
+      if (e.kind === 'bee.utterance' && d.woke) return null;
+      if (e.kind === 'command.ghost' && e.deviceId === device) {
+        const left = REPLY_WINDOW_MS - (Date.now() - Number(e.ts || 0));
+        return d.asks && left > 0 ? { who: d.name || d.ghostId, seconds: Math.ceil(left / 1000) } : null;
+      }
+    }
+    return null;
+  }
+  let first = true;
+  async function poll() {
+    try {
+      const res = await fetch(`${api}/events?limit=60`);
+      if (!res.ok) throw new Error(res.status);
+      const events = (await res.json()).events || [];
+      $('status').textContent = '● live';
+      const fresh = events.filter(e => !shown.has(e.sk)).reverse();   // oldest first, so newest ends up on top
+      fresh.slice(first ? -20 : undefined).forEach(e => { shown.add(e.sk); const li = describe(e); if (li) $('log').prepend(li); });
+      events.forEach(e => shown.add(e.sk)); first = false;
+      const w = waitingFor(events);
+      $('waiting').hidden = !w;
+      if (w) $('waiting').textContent = `${w.who} asked you a question and is waiting for your answer (${w.seconds} s left). Type your answer and send.`;
+    } catch (_) { $('status').textContent = '○ offline'; }
+  }
+  poll(); setInterval(poll, 1500);
+})();
+</script>
+</body>
+</html>

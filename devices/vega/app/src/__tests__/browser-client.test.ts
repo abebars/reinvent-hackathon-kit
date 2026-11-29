@@ -32,6 +32,8 @@ test('the browser parser and protocol.ts agree on valid and invalid messages', (
     { ...talk(), v: 2 }, { ...talk(), id: 'x' }, { ...talk(), action: 'dance' }, { ...talk(), params: 'nope' },
     withParams({ state: 'shout' }), withParams({ ghostId: 'Bad Id' }), withParams({ imageUrl: 'ghosts/x.png' }),
     withParams({ audioUrl: 'file:///a.mp3' }), withParams({ listenMs: 10 }), withParams({ voice: 'Amy' }),
+    withParams({ audioUrl: 'https://b.s3.amazonaws.com/a.mp3?X-Amz-Security-Token=' + 'A'.repeat(2400) }),
+    withParams({ audioUrl: 'https://a.example/' + 'A'.repeat(5000) }),
     withParams({ voice: { rate: 5 } }), withParams({ voice: { locale: 'english' } }), withParams({ futureField: 1 }),
     { ...talk(), action: 'nudge_cursor', params: { durationMs: 100 } },
     { ...talk(), action: 'policy', params: { decision: 'MAYBE', tool: 't', rule: 'r', requestId: 'q' } },

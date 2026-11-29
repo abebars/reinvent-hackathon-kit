@@ -35,7 +35,7 @@ Ghost Channels: talk to the Bee and the Fire TV summons petty ghosts who answer 
 
 ## The devices
 
-- Bee wearable (the ear): Bee CLI stream -> `bee_adapter.py` -> `POST /events`, wake phrase "Spirits, ...". Go/no-go by 1:15; fallback is a typed or Nova Sonic question page.
+- Bee wearable (the ear): Bee CLI stream (`make bee-stream`) -> `POST /events`, wake word "ghost" ("spirits" still works). Go/no-go by 1:15; fallback is a typed or Nova Sonic question page.
 - Fire TV on Vega OS (the stage): `show` cards with ghost art, `theme`, new verbs `nudge_cursor` and `flicker`; `tv.html` in Silk as fallback.
 
 ## Out of scope today

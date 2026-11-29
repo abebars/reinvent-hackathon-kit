@@ -269,3 +269,13 @@ def test_async_agent_failure_lands_on_the_timeline(fakes, monkeypatch):
         handler.handler({"asyncAsk": {"prompt": "p", "actorId": "bee-1", "sessionId": "s"}}, None)
     assert table.items[-1]["kind"] == "agent.error"
     assert table.items[-1]["data"]["message"] == "model said no"
+
+
+def test_agent_client_waits_long_enough_and_never_retries(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(handler, "_agentcore", None)
+    monkeypatch.setattr(handler.boto3, "client", lambda name, config=None: seen.update(name=name, config=config) or "c")
+    assert handler._agent_client() == "c"
+    assert seen["name"] == "bedrock-agentcore"
+    assert seen["config"].read_timeout == handler.AGENT_READ_TIMEOUT_SECONDS == 110
+    assert seen["config"].retries == {"total_max_attempts": 1}

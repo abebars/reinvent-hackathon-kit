@@ -113,3 +113,10 @@ test('a message older than two minutes is stale, a fresh one is not', () => {
   assert.equal(isStale({ ts: 1_000_000 }, 1_000_000 + 121_000), true);
   assert.equal(isStale({ ts: 1_000_000 }, 1_000_000 + 10_000, 5_000), true);
 });
+
+test('a long presigned audio URL parses, one over the limit does not', () => {
+  const talk = JSON.parse(samples.find((s) => s.name === 'ghost-talk.json')!.text);
+  const withAudio = (audioUrl: string) => ({ ...talk, params: { ...talk.params, audioUrl } });
+  assert.equal(parseMessage(withAudio('https://bucket.s3.amazonaws.com/a.mp3?X-Amz-Security-Token=' + 'A'.repeat(2400))).ok, true);
+  assert.equal(parseMessage(withAudio('https://a.example/' + 'A'.repeat(5000))).ok, false);
+});

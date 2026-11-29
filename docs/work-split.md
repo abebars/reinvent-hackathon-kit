@@ -101,7 +101,7 @@ A ghost's voice is the `audioUrl` on its `talk` message, so a line and its sound
 1. Install the Bee command-line tool, log in off camera, turn on Developer Mode in the Bee phone app.
 2. Run `bee stream --types new-utterance --json --webhook-endpoint "$API_URL/events"`, say "Spirits, is anyone here?", and time the lag on the dashboard timeline.
 3. **Call go or no-go by 1:15.** Over about 15 seconds means the fallback page becomes the main path and the Bee becomes a stretch beat.
-4. Build the fallback page so the demo works with no Bee.
+4. The fallback page, `web/dashboard/ask.html`, is built (see `docs/browser-front-end.md`). Use it to rehearse while the Bee link is finished.
 
 **Done when:** a wake-phrase line from the Bee or the fallback page shows as a `bee.utterance` on the timeline.
 
