@@ -13,6 +13,8 @@ export const LISTEN_MS_DEFAULT = 45000;
 export const POLICY_HOLD_MS_DEFAULT = 6000;
 export const TALK_HARD_CAP_MS = 30000;
 
+export type VoiceHint = { voiceId?: string; locale?: string; rate?: number; pitch?: number };
+
 export type GhostParams = {
   state: GhostState;
   ghostId: string;
@@ -24,6 +26,7 @@ export type GhostParams = {
   asks?: boolean;
   listenMs?: number;
   durationMs?: number;
+  voice?: VoiceHint;
 };
 export type ThemeParams = { background?: string; accent?: string };
 export type NudgeCursorParams = { durationMs: number };
@@ -54,6 +57,7 @@ export type ParseResult = { ok: true; message: ProtocolMessage } | { ok: false; 
 const GHOST_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const ASSET_URL = /^(https?:\/\/|\/)/;
 const HTTP_URL = /^https?:\/\//;
+const LOCALE = /^[a-z]{2,3}-[A-Z]{2}$/;
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 const isInt = (value: unknown, low?: number, high?: number): value is number =>
@@ -71,6 +75,16 @@ function ghostError(p: Record<string, unknown>): string | null {
   if ('asks' in p && typeof p.asks !== 'boolean') return 'params.asks must be a boolean';
   if ('listenMs' in p && !isInt(p.listenMs, 5000, 120000)) return 'params.listenMs must be an integer from 5000 to 120000';
   if ('durationMs' in p && !isInt(p.durationMs, 1000, 30000)) return 'params.durationMs must be an integer from 1000 to 30000';
+  if ('voice' in p) {
+    const v = p.voice;
+    if (!isObject(v)) return 'params.voice must be an object';
+    if ('voiceId' in v && !isString(v.voiceId, 1, 40)) return 'params.voice.voiceId must be 1 to 40 characters';
+    if ('locale' in v && !(typeof v.locale === 'string' && LOCALE.test(v.locale))) return 'params.voice.locale must look like en-GB';
+    for (const key of ['rate', 'pitch']) {
+      const n = v[key];
+      if (key in v && !(typeof n === 'number' && n >= 0.5 && n <= 2)) return `params.voice.${key} must be a number from 0.5 to 2`;
+    }
+  }
   if (p.state === 'appear' && !('name' in p && 'imageUrl' in p)) return 'appear needs name and imageUrl';
   if (p.state === 'talk' && !('name' in p && 'imageUrl' in p && 'text' in p)) return 'talk needs name, imageUrl and text';
   return null;

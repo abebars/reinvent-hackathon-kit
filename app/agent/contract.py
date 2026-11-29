@@ -23,6 +23,7 @@ MAX_TEXT_CHARS = 200
 _GHOST_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 _ASSET_URL = re.compile(r"^(https?://|/)")
 _HTTP_URL = re.compile(r"^https?://")
+_LOCALE = re.compile(r"^[a-z]{2,3}-[A-Z]{2}$")
 
 _counter = itertools.count(1)
 _lock = threading.Lock()
@@ -67,6 +68,7 @@ def ghost_params(
     asks: bool = False,
     listen_ms: int | None = None,
     duration_ms: int | None = None,
+    voice: dict | None = None,
 ) -> dict:
     """The params of a `ghost` message. Only the fields you give are included."""
     params: dict[str, Any] = {"state": state, "ghostId": ghost_id, "emotion": emotion}
@@ -77,6 +79,7 @@ def ghost_params(
         "audioUrl": audio_url,
         "listenMs": listen_ms,
         "durationMs": duration_ms,
+        "voice": voice,
     }
     params.update({key: value for key, value in optional.items() if value is not None})
     if asks:
@@ -123,6 +126,8 @@ def _validate_ghost(params: dict, emotions: set[str] | None) -> list[str]:
             errors.append(f"params.text must be 1 to {MAX_TEXT_CHARS} characters")
         elif len(text.split()) > MAX_WORDS:
             errors.append(f"params.text must be {MAX_WORDS} words or fewer")
+    if "voice" in params:
+        errors.extend(_validate_voice(params["voice"]))
     if "asks" in params and not isinstance(params["asks"], bool):
         errors.append("params.asks must be true or false")
     if "listenMs" in params and not _is_int(params["listenMs"], 5000, 120000):
@@ -133,6 +138,21 @@ def _validate_ghost(params: dict, emotions: set[str] | None) -> list[str]:
         errors.extend(f"params.{key} is required for appear" for key in ("name", "imageUrl") if key not in params)
     if state == "talk":
         errors.extend(f"params.{key} is required for talk" for key in ("name", "imageUrl", "text") if key not in params)
+    return errors
+
+
+def _validate_voice(voice: Any) -> list[str]:
+    if not isinstance(voice, dict):
+        return ["params.voice must be an object"]
+    errors = []
+    if "voiceId" in voice and not _is_str(voice["voiceId"], 1, 40):
+        errors.append("params.voice.voiceId must be 1 to 40 characters")
+    if "locale" in voice and not (isinstance(voice["locale"], str) and _LOCALE.match(voice["locale"])):
+        errors.append("params.voice.locale must look like en-GB")
+    for key in ("rate", "pitch"):
+        value = voice.get(key)
+        if key in voice and (isinstance(value, bool) or not isinstance(value, int | float) or not 0.5 <= value <= 2):
+            errors.append(f"params.voice.{key} must be a number from 0.5 to 2")
     return errors
 
 

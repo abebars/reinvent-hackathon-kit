@@ -37,7 +37,16 @@
         "audioUrl": { "type": "string", "pattern": "^https?://", "maxLength": 1000 },
         "asks": { "type": "boolean" },
         "listenMs": { "type": "integer", "minimum": 5000, "maximum": 120000 },
-        "durationMs": { "type": "integer", "minimum": 1000, "maximum": 30000 }
+        "durationMs": { "type": "integer", "minimum": 1000, "maximum": 30000 },
+        "voice": {
+          "type": "object",
+          "properties": {
+            "voiceId": { "type": "string", "minLength": 1, "maxLength": 40 },
+            "locale": { "type": "string", "pattern": "^[a-z]{2,3}-[A-Z]{2}$" },
+            "rate": { "type": "number", "minimum": 0.5, "maximum": 2 },
+            "pitch": { "type": "number", "minimum": 0.5, "maximum": 2 }
+          }
+        }
       },
       "allOf": [
         { "if": { "properties": { "state": { "const": "appear" } } }, "then": { "required": ["name", "imageUrl"] } },

@@ -66,6 +66,7 @@ Both code files are tested against the same samples, so the two sides cannot dri
 | `imageUrl` | string | `https://...` or a path starting with `/`. **Required for `appear` and `talk`** |
 | `text` | string | **Required for `talk`.** 1 to 200 characters, 25 words or fewer |
 | `audioUrl` | string | optional, `https://...`: the ghost's voice for this line (MP3) |
+| `voice` | object | optional hint for a TV that speaks the text itself: `voiceId` (string, such as a Polly voice name), `locale` (like `en-GB`), `rate` and `pitch` (0.5 to 2, where 1 is normal). Use what the device can do and ignore the rest |
 | `asks` | boolean | optional, default false: the ghost asked the presenter a question |
 | `listenMs` | integer 5000 to 120000 | optional, default 45000: how long to show "listening" after an `asks` line |
 | `durationMs` | integer 1000 to 30000 | optional: how long to hold a `talk` line when there is no audio |
@@ -73,11 +74,11 @@ Both code files are tested against the same samples, so the two sides cannot dri
 What the TV does:
 
 - **`appear`:** the ghost enters the stage and floats in its idle look. If it is already on stage, just update its look. Several ghosts are on stage at once.
-- **`talk`:** the ghost speaks. Highlight it, dim the others, show `text` in a speech bubble (a type-on effect is fine), animate talking and apply the `emotion` look. If `audioUrl` is set, play it. When the line is over, the ghost goes back to idle. If the ghost is not on stage yet, add it first from `name` and `imageUrl`.
+- **`talk`:** the ghost speaks. Highlight it, dim the others, show `text` in a speech bubble (a type-on effect is fine), animate talking and apply the `emotion` look. If `audioUrl` is set, play it. If there is no `audioUrl` and the TV can speak (the device's own text-to-speech, or the browser's speech synthesis), speak `text` instead, using `voice` as a hint if it can. If the TV can do neither, show the text and hold it for the timer. When the line is over, the ghost goes back to idle. If the ghost is not on stage yet, add it first from `name` and `imageUrl`.
 - **`idle`:** return the ghost to its idle look with that `emotion`.
 - **`leave`:** the ghost exits and is removed.
 
-**The talk queue (important).** `talk` messages play **one at a time, in order**. Start the next one only when the current one is over. A line is over when its audio ends, or after `durationMs`. If there is no `durationMs`, hold for `max(2000, 400 * wordCount)` ms. If the audio fails to load or play, use the same timer and carry on, and never stall. Hard cap: 30 seconds a line. `appear`, `idle` and `leave` apply immediately and do not wait in the queue.
+**The talk queue (important).** `talk` messages play **one at a time, in order**. Start the next one only when the current one is over. A line is over when its audio (or its local speech) ends, or after `durationMs`. If there is no `durationMs`, hold for `max(2000, 400 * wordCount)` ms. If the audio fails to load or play, use the same timer and carry on, and never stall. Hard cap: 30 seconds a line. `appear`, `idle` and `leave` apply immediately and do not wait in the queue.
 
 **`asks`:** after that line is over, show a "listening" cue (for example an ear or a microphone) for `listenMs`, or until the next `talk` begins.
 
@@ -109,13 +110,14 @@ What the TV does:
 2. Send each message to the WebSocket and to the command queue with the **same `id`**.
 3. `text` is 25 words or fewer. `emotion` is one of the ghost's allowed emotions. `asks: true` only on a line that ends with `?`.
 4. `seq` goes up for every message from this agent.
+5. Fill `voice` from the ghost's `voice` entry in `app/agent/ghosts/ghosts.json`, so a TV that speaks locally can still give each ghost its own voice. `audioUrl` is optional: the agent may send text only.
 
 ## What the TV teammate builds first
 
 1. **Parse, dedupe, order** with `protocol.ts`: `parseMessage`, `Deduper`, `compareMessages`.
 2. **Render the stage** from the samples in `contracts/ws/`, with no network. Feed them in order and check what you see.
 3. **The talk queue** with timers only (no audio).
-4. **Audio** from `audioUrl`, with the timer as the fallback.
+4. **Sound:** play `audioUrl`, or speak `text` with the device's own speech if it has one, with the timer as the fallback.
 5. **`nudge_cursor`, `flicker`, `policy`** and the **listening** cue.
 6. **The WebSocket** itself, with polling as the fallback, once piece 2 has the URL.
 
