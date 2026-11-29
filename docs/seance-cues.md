@@ -21,7 +21,7 @@ The TV moves to the next scene when it hears the **bold word**. It only listens 
 8. **Close:** "The Bee **is the ear**. API Gateway and Lambda **are the door**…"
    Architecture card. Lagatha gets the last word.
 
-Skipping possession? At step 5, press OK twice (or say the cue lines anyway) to jump to the close.
+Skipping possession? At step 5, press OK three times (or say the cue lines anyway) to jump to the close.
 
 ## Don't say these words between cues
 
