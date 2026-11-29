@@ -8,3 +8,4 @@ One line per meaningful change on game day (the AgentStop hook appends here).
 - 14:31 infra: audioUrl limit 1000 -> 4096 in the contract (presigned Polly URLs were 1,450+ chars, so ghosts could not speak)
 - 14:29 device: Bee runbook: make bee-stream (reconnects on drops) and make bee-latency (times door, Bee and agent); docs say the wake word is now "ghost"
 - 14:35 device: bee-stream now pipes bee stream --json through bee_forward.py (the Bee CLI wants a body template for webhooks)
+- 14:40 infra: agent call from the device API waits up to 110 s (was 60 s, a summon timed out during a deploy) and never retries
