@@ -228,7 +228,7 @@ def evaluate(scene: str, commands: list[dict], ctx: dict) -> list[tuple[str, str
                 results.extend(check_line(by_ghost[ghost_id], emotions, allowed))
             else:
                 results.append(("FAIL", f"{ghost_id}: no introduction"))
-        spoken = {c["params"].get("ghostId") for c in commands if c["action"] == "speak"}
+        spoken = {c["params"].get("ghostId") for c in talks if c["params"].get("audioUrl")}
         missing = [g for g in wanted if g not in spoken]
         results.append(("PASS" if not missing else "WARN", f"voice for every ghost (missing: {missing or 'none'})"))
     elif scene in ASK_SCENES:
@@ -447,11 +447,16 @@ def make_fake_api(ghosts: list[dict], wake: str, broken: bool) -> HTTPServer:
         return {"ghostId": g["id"], "name": g["name"], "imageUrl": f"/ghosts/{g['id']}.png"}
 
     def say(g: dict, text: str, emotion: str, asks: bool = False) -> None:
-        params = {**base(g), "state": "talk", "emotion": emotion, "text": text}
+        params = {
+            **base(g),
+            "state": "talk",
+            "emotion": emotion,
+            "text": text,
+            "audioUrl": "https://example.invalid/a.mp3",
+        }
         if asks:
             params["asks"] = True
         add("ghost", params)
-        add("speak", {"ghostId": g["id"], "audioUrl": "https://example.invalid/a.mp3"})
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args) -> None:  # keep the test output quiet

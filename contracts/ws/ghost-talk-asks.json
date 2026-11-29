@@ -1,0 +1,19 @@
+{
+  "v": 1,
+  "id": "a41c7d0e8f3b4a62",
+  "seq": 3,
+  "ts": 1796000000200,
+  "deviceId": "firetv-1",
+  "action": "ghost",
+  "params": {
+    "state": "talk",
+    "ghostId": "example-ghost",
+    "name": "Example Ghost",
+    "imageUrl": "/ghosts/example-ghost.png",
+    "emotion": "delighted",
+    "text": "Snacks, or Bedrock tokens. But who is paying for the snacks?",
+    "asks": true,
+    "listenMs": 45000,
+    "durationMs": 4000
+  }
+}

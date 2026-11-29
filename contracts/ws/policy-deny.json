@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "id": "2a734f60c1be45d8",
+  "seq": 9,
+  "ts": 1796000000800,
+  "deviceId": "firetv-1",
+  "action": "policy",
+  "params": {
+    "decision": "DENY",
+    "tool": "possess_remote",
+    "rule": "No ghost may take the remote until a judge gives consent.",
+    "requestId": "req-example-0001",
+    "ghostId": "example-ghost"
+  }
+}

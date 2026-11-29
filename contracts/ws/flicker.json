@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "19623e5fb0ad44c7",
+  "seq": 8,
+  "ts": 1796000000700,
+  "deviceId": "firetv-1",
+  "action": "flicker",
+  "params": { "durationMs": 1500 }
+}

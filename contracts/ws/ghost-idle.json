@@ -1,0 +1,9 @@
+{
+  "v": 1,
+  "id": "c52e9a1b7d6f4083",
+  "seq": 4,
+  "ts": 1796000000300,
+  "deviceId": "firetv-1",
+  "action": "ghost",
+  "params": { "state": "idle", "ghostId": "example-ghost", "emotion": "smug" }
+}

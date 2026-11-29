@@ -21,7 +21,7 @@ For each reply, one JSON object and nothing else:
 - `emotion` must be in that ghost's `allowedEmotions`. If it is not, use `defaultEmotion`.
 - `text` is 25 words or fewer, so the card and the voice stay in sync.
 
-The agent sends this as a `ghost` command and a `speak` command (see `docs/work-split.md`).
+The agent sends this as a `ghost` `talk` message, with the Polly voice in `audioUrl` (see `docs/ws-contract.md`).
 
 ## To add a ghost
 

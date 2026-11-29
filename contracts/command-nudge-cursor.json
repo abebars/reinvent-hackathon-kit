@@ -1,7 +1,0 @@
-{
-  "id": "cmd-example-3",
-  "deviceId": "firetv-1",
-  "action": "nudge_cursor",
-  "params": { "durationMs": 3000 },
-  "ts": 1796000000200
-}
