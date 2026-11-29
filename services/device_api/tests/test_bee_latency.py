@@ -116,3 +116,12 @@ def test_forwarder_posts_bee_json_lines_into_the_real_handler(fake_api):
     assert forwarder.forward(lines, f"{fake_api}/events", quiet=False, out=out) == 2
     kinds = [i["kind"] for i in handler._table.items]
     assert kinds.count("bee.utterance") == 2 and "agent.reply" in kinds
+
+
+def test_noisy_room_filters_keep_only_the_presenter_and_cue_lines():
+    forwarder = _load_forwarder()
+    kw = forwarder.keywords_from_env("demo")
+    assert forwarder.keep("I call upon the ghosts here present", "Me", ["me"], kw) is None
+    assert forwarder.keep("want coffee?", "Me", ["me"], kw) == "no cue word"
+    assert forwarder.keep("Ghosts, hello", "speaker 2", ["me"], kw).startswith("speaker")
+    assert forwarder.keep("anything at all", "", [], []) is None

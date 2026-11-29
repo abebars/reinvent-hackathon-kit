@@ -34,3 +34,9 @@ Every line with "ghost" or "spirits" in it wakes the ghosts, wherever the word i
 
 ## Later option: no laptop at all
 A small always-on consumer (Fargate task, not Lambda) reads `GET /v1/stream` with a Bee token and posts to `/events`. Not worth building today: the token issuance for servers isn't documented and the laptop path does the same thing.
+
+## Noisy room
+The Bee hears everyone. Two filters in `bee_forward.py` drop lines before they reach AWS:
+- `make bee-stream BEE_KEYWORDS=demo` forwards only lines with a séance cue word or "ghost"/"spirits". Or list your own: `BEE_KEYWORDS="call upon,remote"`.
+- `make bee-stream BEE_SPEAKER=<label>` forwards only one speaker. Every line prints its speaker label in `[...]`, so say a line, read your label, then restart with it. Only use this if the label stays the same across lines.
+Dropped lines print as `dropped (...)`, so you can see the filter working. Also: wear the Bee high on your chest, face the crowd, and say cue lines slowly and a bit louder than normal.
