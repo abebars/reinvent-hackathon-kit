@@ -1,0 +1,7 @@
+{
+  "deviceId": "bee-1",
+  "kind": "bee.utterance",
+  "data": { "text": "Spirits, who's haunting this room?" },
+  "askAgent": true,
+  "prompt": "Someone near the Bee said: \"Spirits, who's haunting this room?\". Answer as the right ghost and show it on firetv-1."
+}

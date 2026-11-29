@@ -1,0 +1,4 @@
+{
+  "note": "The registry the agent reads. No ghosts are chosen yet: add them here later, one entry per ghost, with a character file of the same id (start from _template.md). `allowedEmotions` must come from contracts/emotions.json (a test checks it). See README.md for the entry format.",
+  "ghosts": []
+}

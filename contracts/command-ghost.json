@@ -1,0 +1,14 @@
+{
+  "id": "cmd-example-1",
+  "deviceId": "firetv-1",
+  "action": "ghost",
+  "params": {
+    "ghostId": "example-ghost",
+    "name": "Example Ghost",
+    "state": "talk",
+    "emotion": "smug",
+    "imageUrl": "/ghosts/example-ghost.png",
+    "text": "A short line in the ghost's voice, 25 words or fewer."
+  },
+  "ts": 1796000000000
+}
