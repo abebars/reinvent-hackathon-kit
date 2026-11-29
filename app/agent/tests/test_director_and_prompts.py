@@ -111,6 +111,13 @@ def test_the_system_prompt_has_the_setting_the_cast_and_the_safety_rules():
     assert "LAST `ghost_say`" in text
 
 
+def test_the_prompt_says_to_speak_each_line_once_and_to_ask_properly():
+    text = prompts.system_prompt(placeholder_cast())
+    assert "exactly ONCE per line" in text
+    assert 'never a bare\n  "Question?"' in text
+    assert "Write fresh lines" in text
+
+
 def test_a_cast_and_a_setting_can_be_swapped_in():
     ghost = placeholder_cast()[0]
     text = prompts.system_prompt([ghost], context="A custom stage.")

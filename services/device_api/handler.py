@@ -44,10 +44,25 @@ def _bus():
     return _events
 
 
+# A ghost turn (several lines, each with Polly) or a runtime restarting after a deploy can take over a minute,
+# longer than boto's default 60 s read timeout. Wait up to 110 s, inside the Lambda's 120 s. No retries: a
+# retried call would run the turn twice and the ghosts would repeat themselves.
+AGENT_READ_TIMEOUT_SECONDS = int(os.environ.get("AGENT_READ_TIMEOUT_SECONDS", "110"))
+
+
 def _agent_client():
     global _agentcore
     if _agentcore is None:
-        _agentcore = boto3.client("bedrock-agentcore")
+        from botocore.config import Config  # noqa: PLC0415
+
+        _agentcore = boto3.client(
+            "bedrock-agentcore",
+            config=Config(
+                read_timeout=AGENT_READ_TIMEOUT_SECONDS,
+                connect_timeout=10,
+                retries={"total_max_attempts": 1},
+            ),
+        )
     return _agentcore
 
 

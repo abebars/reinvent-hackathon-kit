@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fire TV Simulator</title>
+<!--
+  Mimic a Fire TV on a laptop: the page runs in a true 1920x1080 screen (scaled to fit), with the TV
+  safe area marked, an on-screen remote, and Fire TV limits you can switch on (no text-to-speech,
+  sound blocked until the first press, Polly audio). Keyboard also works: arrows, Enter = Select,
+  Backspace = Back, Space = Play/Pause.
+  Not a perfect copy of a real stick: speed, codecs and Silk quirks still need the real device.
+-->
+<style>
+  :root { --g:#7CFFB2; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; background:#05080a; color:#E6F5EC; font-family: system-ui, sans-serif; }
+  body { display:grid; grid-template-columns: 1fr 260px; gap:18px; padding:16px; }
+  .tv { position:relative; background:#000; border:14px solid #111; border-radius:18px; box-shadow:0 0 0 2px #222, 0 20px 60px #000;
+        overflow:hidden; align-self:center; aspect-ratio:16/9; width:100%; max-height:calc(100vh - 32px); }
+  .tv iframe { position:absolute; top:0; left:0; width:1920px; height:1080px; border:0; transform-origin:0 0; background:#0B1410; }
+  .safe { position:absolute; inset:5%; border:2px dashed rgba(255,209,102,.6); pointer-events:none; display:none; z-index:2; }
+  .safe.on { display:block; }
+  .safe span { position:absolute; top:-1.6em; left:0; font-size:12px; color:#FFD166; }
+  aside { display:flex; flex-direction:column; gap:12px; font-size:14px; }
+  h1 { font-size:16px; margin:0; color:var(--g); }
+  fieldset { border:1px solid #1d3329; border-radius:10px; padding:10px; margin:0; }
+  legend { color:#8AA595; font-size:12px; padding:0 4px; }
+  label { display:flex; gap:8px; align-items:center; margin:4px 0; cursor:pointer; }
+  select, input[type=text] { width:100%; background:#0d1a14; color:#E6F5EC; border:1px solid #2c4a3b; border-radius:8px; padding:6px; font:inherit; }
+  .remote { background:#1a1a1a; border-radius:60px 60px 30px 30px; padding:22px 18px; display:grid; gap:12px; justify-items:center; }
+  .dpad { position:relative; width:170px; height:170px; border-radius:50%; background:#2a2a2a; }
+  .dpad button { position:absolute; width:56px; height:56px; border:0; background:transparent; color:#ccc; font-size:22px; cursor:pointer; }
+  .dpad .up { top:0; left:57px; } .dpad .down { bottom:0; left:57px; } .dpad .left { left:0; top:57px; } .dpad .right { right:0; top:57px; }
+  .dpad .ok { top:45px; left:45px; width:80px; height:80px; border-radius:50%; background:#3a3a3a; font-size:14px; font-weight:700; color:#fff; }
+  .keys { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .keys button { width:52px; height:40px; border-radius:20px; border:0; background:#2a2a2a; color:#ddd; font-size:16px; cursor:pointer; }
+  button:active { filter:brightness(1.6); }
+  #log { font-family: ui-monospace, monospace; font-size:11px; color:#8AA595; min-height:3em; }
+  .hint { color:#8AA595; font-size:12px; line-height:1.4; }
+</style>
+</head>
+<body>
+<div class="tv" id="tv">
+  <iframe id="screen" allow="autoplay" title="Fire TV screen"></iframe>
+  <div class="safe" id="safe"><span>TV safe area (5%)</span></div>
+</div>
+<aside>
+  <h1>📺 Fire TV simulator</h1>
+  <fieldset><legend>Show on the TV</legend>
+    <select id="app">
+      <option value="../ghost-talk.html">Ghost show (scripted six scenes)</option>
+      <option value="index.html">TV check page</option>
+      <option value="live">Ghost show, live from the API</option>
+    </select>
+    <input type="text" id="api" placeholder="ApiUrl for live mode (https://…)" style="margin-top:6px;display:none">
+  </fieldset>
+  <fieldset><legend>Fire TV limits</legend>
+    <label><input type="checkbox" id="notts" checked> No built-in voice (Silk)</label>
+    <label><input type="checkbox" id="autoplay" checked> Sound blocked until first press</label>
+    <label><input type="checkbox" id="polly" checked> Ghosts use Polly audio</label>
+    <label><input type="checkbox" id="safearea" checked> Show TV safe area</label>
+  </fieldset>
+  <div class="remote">
+    <div class="dpad">
+      <button class="up" data-key="ArrowUp">▲</button><button class="left" data-key="ArrowLeft">◀</button>
+      <button class="ok" data-key="Enter">OK</button>
+      <button class="right" data-key="ArrowRight">▶</button><button class="down" data-key="ArrowDown">▼</button>
+    </div>
+    <div class="keys">
+      <button data-key="Backspace" title="Back">↩</button><button data-key="Home" title="Home">⌂</button><button data-key="ContextMenu" title="Menu">☰</button>
+      <button data-key="MediaRewind" title="Rewind">⏪</button><button data-key=" " title="Play/Pause">⏯</button><button data-key="MediaFastForward" title="Fast forward">⏩</button>
+    </div>
+  </div>
+  <div id="log">Remote ready.</div>
+  <div class="hint">In the ghost show: OK starts, 1-6 aren't on a remote, so use OK for "Play all". Mac keys work too: arrows, Enter, Backspace, Space.</div>
+</aside>
+<script>
+  const $ = id => document.getElementById(id);
+  const frame = $('screen'), tv = $('tv');
+  const KEYCODE = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Enter: 13, Backspace: 8, ' ': 32,
+                    Home: 36, ContextMenu: 93, MediaRewind: 227, MediaFastForward: 228 };
+
+  function fit() { const s = tv.clientWidth / 1920; frame.style.transform = `scale(${s})`; }
+  addEventListener('resize', fit); new ResizeObserver(fit).observe(tv);
+
+  function load() {
+    const app = $('app').value, sim = [];
+    $('api').style.display = app === 'live' ? 'block' : 'none';
+    if ($('notts').checked) sim.push('notts');
+    if ($('autoplay').checked) sim.push('autoplay');
+    const q = new URLSearchParams();
+    if (sim.length) q.set('sim', sim.join(','));
+    if ($('polly').checked) q.set('audio', 'polly');
+    q.set('start', '1');
+    let url = app;
+    if (app === 'live') { url = '../ghost-talk.html'; if ($('api').value) { q.set('api', $('api').value.trim()); q.set('device', 'firetv-1'); } }
+    frame.src = `${url}?${q}`;
+    $('safe').classList.toggle('on', $('safearea').checked);
+    setTimeout(() => frame.focus(), 300);
+  }
+  ['app', 'notts', 'autoplay', 'polly', 'safearea'].forEach(id => $(id).onchange = load);
+  $('api').onchange = load;
+
+  // The remote: send the same key events a Fire TV remote sends, into the TV page.
+  function press(key) {
+    const w = frame.contentWindow; if (!w) return;
+    const init = { key, code: key === ' ' ? 'Space' : key, keyCode: KEYCODE[key] || 0, which: KEYCODE[key] || 0, bubbles: true, cancelable: true };
+    const target = w.document.activeElement || w.document.body;
+    target.dispatchEvent(new w.KeyboardEvent('keydown', init));
+    target.dispatchEvent(new w.KeyboardEvent('keyup', init));
+    if (key === 'Enter' && target.tagName === 'BUTTON') target.click();      // Select on a focused button presses it
+    $('log').textContent = `pressed ${key === ' ' ? 'Play/Pause' : key}`;
+  }
+  document.querySelectorAll('[data-key]').forEach(b => b.onclick = () => { press(b.dataset.key); frame.focus(); });
+  addEventListener('keydown', e => {                    // Mac keyboard as the remote while this page has focus
+    if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+    if (e.key in KEYCODE) { e.preventDefault(); press(e.key); }
+  });
+  load(); fit();
+</script>
+</body>
+</html>

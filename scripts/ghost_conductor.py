@@ -166,6 +166,15 @@ def appear_commands(commands: list[dict]) -> list[dict]:
     return [c for c in commands if c["action"] == "ghost" and c["params"].get("state") == "appear"]
 
 
+def repeated_line(commands: list[dict]) -> bool:
+    """True if one ghost said the same line twice in a scene (the model called ghost_say twice)."""
+    said = [
+        (c["params"].get("ghostId"), " ".join(str(c["params"].get("text", "")).lower().split()))
+        for c in talk_commands(commands)
+    ]
+    return len(said) != len(set(said))
+
+
 def question_is_last(commands: list[dict]) -> bool:
     """If any ghost asks a question, the NEWEST ghost line must be a question: that is the only time the device API
     handler listens for the answer without a wake word."""
@@ -274,6 +283,8 @@ def evaluate(scene: str, commands: list[dict], ctx: dict) -> list[tuple[str, str
         for command in talks:
             results.extend(check_line(command["params"], emotions, allowed))
         results.append(("FAIL" if any_asks(commands) else "PASS", "no ghost asked again after being declined"))
+    if talks:
+        results.append(("FAIL" if repeated_line(commands) else "PASS", "no ghost repeated a line"))
     for command in talks:
         p = command["params"]
         print(f'    {p.get("ghostId", "?")} [{p.get("emotion")}]: "{p.get("text", "")}"')

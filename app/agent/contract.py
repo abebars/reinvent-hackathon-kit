@@ -23,6 +23,8 @@ MAX_TEXT_CHARS = 200
 _GHOST_ID = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
 _ASSET_URL = re.compile(r"^(https?://|/)")
 _HTTP_URL = re.compile(r"^https?://")
+# Presigned S3 URLs carry a signature and, from a role, a session token: often 1,500 to 3,000 characters.
+AUDIO_URL_MAX = 4096
 _LOCALE = re.compile(r"^[a-z]{2,3}-[A-Z]{2}$")
 
 _counter = itertools.count(1)
@@ -118,7 +120,8 @@ def _validate_ghost(params: dict, emotions: set[str] | None) -> list[str]:
     for key in ("imageUrl",):
         if key in params and not (_is_str(params[key], 1, 500) and _ASSET_URL.match(params[key])):
             errors.append(f"params.{key} must be an https URL or a path starting with '/'")
-    if "audioUrl" in params and not (_is_str(params["audioUrl"], 1, 1000) and _HTTP_URL.match(params["audioUrl"])):
+    audio = params.get("audioUrl")
+    if "audioUrl" in params and not (_is_str(audio, 1, AUDIO_URL_MAX) and _HTTP_URL.match(audio)):
         errors.append("params.audioUrl must be an http(s) URL")
     if "text" in params:
         text = params["text"]
