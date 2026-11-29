@@ -22,14 +22,17 @@ Everything the agent sends is a **message**. The TV renders messages and nothing
 | Emotion names and looks | `contracts/emotions.json` |
 | Python side (builders and validator) | `app/agent/contract.py` |
 | TypeScript side (types, parser, helpers) | `devices/vega/app/src/protocol.ts` |
+| Browser side (parser, helpers, polling client) | `web/dashboard/protocol.js`, `web/dashboard/ghost-client.js`, and the guide `docs/browser-front-end.md` |
 
-Both code files are tested against the same samples, so the two sides cannot drift.
+The code files are tested against the same samples, and a test checks that `protocol.js` and `protocol.ts` agree, so the sides cannot drift.
 
 ## Connection
 
+**Today's setup:** the screen is a web page in a browser, and there is no WebSocket API yet, so the page **polls**. The page-side details, and ready-to-use `protocol.js` and `ghost-client.js`, are in **`docs/browser-front-end.md`**. The WebSocket below stays in the spec as an option for later.
+
 - **WebSocket (primary):** `wss://<id>.execute-api.<region>.amazonaws.com/<stage>?deviceId=firetv-1`. The server sends text frames. Each frame is one message. The TV sends nothing except an optional keepalive text frame `ping` every 4 minutes. (Piece 2 confirms the exact URL and keepalive.)
 - **Reconnect:** wait 1 s, 2 s, 4 s, then 5 s between attempts, forever.
-- **Polling (fallback):** while the socket is not open, call `GET /commands?deviceId=firetv-1` every second. It returns the same messages. Messages can arrive on both paths, so **always dedupe by `id`**.
+- **Polling (today's main path; with a socket, the fallback while it is closed):** call `GET /commands?deviceId=firetv-1` every second. It returns the same messages, and **hands each one over once and then deletes it, so only one page may poll a device id**. Messages can arrive on both paths, so **always dedupe by `id`**.
 - **Remote presses** go the other way, over HTTPS and not the socket: `POST /events` with `{"deviceId":"firetv-1","kind":"remote.press","data":{"key":"select"}}` (see `contracts/event-remote-press.json`).
 
 ## The envelope
