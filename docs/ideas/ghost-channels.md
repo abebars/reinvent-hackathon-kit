@@ -1,53 +1,71 @@
 # Idea: Ghost Channels
 
-**Status:** pitch idea for discussion. Not part of the one flow. Couch Court (`docs/plan-couch-court.md`) is the current pick, so this is an alternative.
+**Status:** the team's pick. Prompt: "Unconventional and entertaining, in a technically novel way." Device: the Bee wearable plus the Fire TV. AWS: Bedrock AgentCore, Strands, Bedrock, Polly.
 
 ## One line
 
-A haunted Fire TV where you summon humorous fictional ghosts with petty unfinished business, then get dragged into their grudges.
+Someone says "Spirits, who's haunting this room?" near the Bee. The Fire TV summons petty, fictional ghosts, shows them as characters, and they answer questions out loud in their own voices.
 
 > "I have watched over this house for 200 years. Nobody has ever cleaned behind that fridge."
 
-The audience expects the secrets of death. Instead they mediate a flatshare dispute between ghosts.
+The audience expects the secrets of death. Instead they get a ghost with a grudge about the fridge.
 
 ## The ghosts
 
-Original characters, no real people: a Victorian gossip, a failed magician, a middle manager still trying to organise the afterlife. Each has its own memory, motive and storyline. Summon two and they interrupt and argue with each other.
+Two or three pre-crafted, original characters with no real people behind them. Each has a persona, a grudge, a way of talking, a character image and a Polly voice.
 
-## The surprising interaction: the ghosts fight for the remote
+- **The Victorian gossip:** knows everyone's business, disapproves of all of it.
+- **The failed magician:** every answer is a trick that goes slightly wrong.
+- **The afterlife middle manager:** still trying to organise the dead, action items included.
 
-When the judge picks a side, the ghosts reach into the TV and push the selection toward the answer they want. The highlight drifts, the screen flickers, the theme flips to ghost green. The two ghosts want opposite things, so they shove the cursor back and forth while the judge presses the D-pad against them. Whoever the judge sides with remembers it, and the other ghost holds it against them for the rest of the demo.
+## How it works
 
-Closing beat: the ghosts sign a "Tenancy Agreement for the Afterlife", a card listing the judge's rulings as the house rules. It shows the memory working without explaining it.
+1. **Hear:** the Bee picks up a question, for example the judge asking "Spirits, is anyone here?". A laptop loop streams the Bee's lines with the Bee command-line tool and posts them to the kit's device API as events.
+2. **Match:** a Strands agent on Bedrock AgentCore reads the conversation, decides which ghost it is for (or who is "around us" for a room scan), and ignores anything without the wake phrase.
+3. **Answer:** the agent replies in that ghost's voice, short enough to read on a TV.
+4. **Show:** `device_send("firetv-1", "show", {title, text, imageUrl})` puts the ghost's character and answer on screen. The `theme` command sets the haunt.
+5. **Speak:** Polly reads the answer in that ghost's voice.
+
+```
+Bee --> laptop loop --> device API --> agent (AgentCore) --> Fire TV card
+                                              |-----------> Polly --> audio
+```
+
+## Open question: Bee to backend to TV
+
+- **The link:** per Avinash's notes (`docs/plan-bee-postmortem.md` on his branch), the Bee command-line tool can stream utterances as JSON, and `bee_adapter.py` posts them to `POST /events`. It needs the Bee phone app in Developer Mode and may lag. Unverified until someone tries it.
+- **Trigger:** a wake phrase ("Spirits, ...") so the ghosts react to the question and not to every sentence the Bee hears.
+- **Fallback:** a typed or spoken question from a laptop or phone page, using `app/voice/` (Nova Sonic), so the demo still works if the Bee is slow.
+- **Where the sound plays:** the Fire TV app, if the Vega app can play audio, otherwise a laptop speaker or the browser twin `tv.html`. Needs a quick test.
+
+## The judge asks the question
+
+A judge can ask the ghosts anything, in front of the Bee. The ghost answers in character, on the TV and out loud. The audience watches the judge talk to a haunted television.
 
 ## Demo (about 3 minutes)
 
-1. A judge picks two ghosts from the TV with the remote.
-2. The ghosts start their argument and interrupt each other.
-3. The judge tries to take a side, and the ghosts fight them for the cursor.
-4. The ruling lands, the other ghost sulks, and the agreement card appears.
+1. "Spirits, who's haunting this room?" The TV shows a ghost radar and the ghosts appear.
+2. A judge asks a ghost a question. It answers in its own voice.
+3. A second question gets the second ghost, who interrupts the first.
+4. A last question gets a ghost answering about something the Bee overheard today (stretch).
 
-## How it maps to the kit
+## Stretch ideas
 
-| Need | Kit piece |
-|---|---|
-| Ghost cards and the agreement | `device_send("firetv-1", "show", ...)`, `theme` for the haunt |
-| Cursor pushing and flicker | New verbs in `applyCommand()` in `devices/vega/app/src/hackkit.ts`, mirrored in `web/dashboard/tv.html` |
-| Remote presses as evidence | `remote.press` events from the Vega app |
-| Separate memories and grudges | AgentCore Memory in `app/agent/memory/` |
-| Ghost characters and motives | Strands agents on Bedrock in `app/agent/`, one per ghost |
-| Optional ghost voices | `app/voice/` (Nova Sonic) |
+- **Mouth movement:** Polly can return timing for mouth shapes, so the ghost's mouth moves with its voice.
+- **Ghosts that know the afternoon:** a ghost quotes something the team really said near the Bee, checked word for word in code, with consent from all five.
+- **The ghosts fight for the remote:** they nudge the cursor while the judge picks a side.
 
 ## Fit to the scoring
 
-- **Unconventional creativity (35):** a haunted TV whose big reveal is a flatshare dispute.
-- **Technical novelty (30):** agents whose tool calls change the real device UI and compete with the person holding the remote, which a chat window can't do.
-- **Entertainment (25):** the ghosts arguing is the joke.
-- **Device and service integration (10):** the TV and remote are the game, and Bedrock runs the characters.
+- **Unconventional creativity (35):** a haunted TV you summon by talking to a wearable.
+- **Technical novelty (30):** Bee to AgentCore to a character on the TV, with an agent that routes to the right ghost and answers in that ghost's voice.
+- **Entertainment (25):** the ghosts' personalities and their voices.
+- **Device and service integration (10):** the Bee is the ear, the TV is the stage, and AgentCore runs the ghosts.
 
-## Risks and open questions
+## Risks
 
-- **Overlap.** Two agents arguing on the TV is close to Couch Court's Prosecutor and Defense, so it competes for the same seats and hours.
-- **Speed.** Keep pre-written ghost interruptions as filler so the ghosts never go quiet while the agent thinks. The TV polls once a second.
-- **Cursor fight.** It needs a clear rule for who wins a press, or it will feel like lag. Needs a quick prototype.
-- **Voice.** Start with quick-choice input. Open-ended voice needs an audio path we have not confirmed.
+- **Bee setup and lag.** Test the Bee link early and keep the fallback ready.
+- **Privacy.** The Bee hears bystanders. Get all five teammates' consent, tell neighbouring cubes, react only to the wake phrase, and keep raw transcripts out of the repo and off screen.
+- **Speed.** The TV polls once a second. Keep ghost lines short, and play a quick "the spirits are stirring" card while the agent thinks.
+- **Character art.** Make the ghost images before the event starts, so no image generation happens live.
+- **Overlap.** It shares the Bee and TV plumbing with the other plans, so the team's seats and hours are shared.
