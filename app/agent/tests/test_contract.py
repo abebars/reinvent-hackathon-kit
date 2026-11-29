@@ -120,3 +120,17 @@ def test_talk_and_appear_need_their_fields():
 
 def test_non_objects_are_rejected():
     assert validate("hello") == ["message must be a JSON object"]
+
+
+# A presigned S3 URL from a role carries a long session token (the deployed agent's were over 1,000 characters).
+LONG_AUDIO_URL = "https://bucket.s3.amazonaws.com/audio/x.mp3?X-Amz-Security-Token=" + "A" * 2400
+
+
+def test_a_long_presigned_audio_url_is_valid():
+    message = _with(_sample("ghost-talk"), **{"params.audioUrl": LONG_AUDIO_URL})
+    assert validate(message, EMOTIONS) == []
+
+
+def test_an_audio_url_over_the_limit_is_caught():
+    message = _with(_sample("ghost-talk"), **{"params.audioUrl": "https://a.example/" + "A" * 5000})
+    assert any("audioUrl" in error for error in validate(message, EMOTIONS))
