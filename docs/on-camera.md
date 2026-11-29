@@ -4,7 +4,7 @@ Every screen is livestreamed and recorded for the full 4 hours, and you won't ha
 
 ## Never on screen
 
-- AWS access keys, session tokens, or `~/.aws/credentials`. Use `aws sso login` or a named profile, and never `aws configure` with keys while live.
+- AWS access keys, session tokens, or `~/.aws/credentials`. Sign in with `aws login` (add `--profile <name>` for a named profile) off camera, and never `aws configure` with keys while live.
 - `.env.local`, `env`, `printenv`, `set`, or `export` output. Don't `cat` any env file.
 - Your full AWS account ID. `make doctor` masks it. Don't run `aws sts get-caller-identity` raw.
 - Amazon Developer console pages that show client secrets, skill credentials, or Login with Amazon keys.
