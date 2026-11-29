@@ -23,7 +23,7 @@ Bee --> bee stream --> POST /events --> device API Lambda --(async)--> AgentCore
 | `scenes.py` | Reads the handler's sentence and classifies the presenter's line: summon, introduce, question, answer, decline |
 | `director.py` | `plan_turn`: the scene, the reply window, and the fast path for summon |
 | `prompts.py` | The system prompt (role, stage setting, the cast, rules, safety) and the per-scene instructions |
-| `cast.py` | Loads the ghosts from `ghosts/`, or three placeholder ghosts until the team adds real ones |
+| `cast.py` | Loads the ghosts from `ghosts/`, or three placeholder ghosts if the registry is empty |
 | `stage.py` | What the agent can do: `summon` and `say`. Every message is checked, built and published here |
 | `guard.py` | The last check on every line: 25 words, no blocked words, an allowed emotion, a safe fallback line |
 | `publish.py` | The command queue, the WebSocket and a fan-out of both, with the same message id |
@@ -62,7 +62,7 @@ I checked the device API handler on `main`, PR #22 and the `avinash/kit-fixes` b
 1. **The WebSocket API** (piece 2): an API Gateway WebSocket API whose `$connect` writes `pk: ws#<deviceId>, sk: <connectionId>` into the shared table and whose `$disconnect` deletes it. Then give the agent `WS_ENDPOINT` (`https://<id>.execute-api.<region>.amazonaws.com/<stage>`) and the permission `execute-api:ManageConnections`. Until then the TV polls the queue and the demo still works.
 2. **`ASSET_BASE_URL`** on the agent: the dashboard URL, so ghost images become absolute URLs. Optional, since the contract allows paths starting with `/`.
 3. **A Bedrock Guardrail** (denied topics, profanity, and a prompt-attack filter), then `GUARDRAIL_ID` and `GUARDRAIL_VERSION` on the agent.
-4. **The real ghosts** in `app/agent/ghosts/`. Until then the agent logs a warning and uses three placeholder ghosts. Never demo with those.
+4. **The ghost art** (PR #14) on `main`, so the image paths in `ghosts.json` resolve. The ghosts themselves are defined: Boo-Launch, Lagatha and Ghary.
 
 ## Risks to test early
 
@@ -92,4 +92,4 @@ python scripts/ghost_conductor.py live --api <ApiUrl> --step   # a rehearsal aga
 
 ## Not done yet
 
-The possession beat (`possess_remote` through AgentCore Gateway and Policy), Bedrock Guardrail creation, the WebSocket API, and the real ghosts.
+The possession beat (`possess_remote` through AgentCore Gateway and Policy), Bedrock Guardrail creation, and the WebSocket API.
