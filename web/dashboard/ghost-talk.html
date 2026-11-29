@@ -95,7 +95,33 @@
   <div class="stamp">APPROVED</div>
 </div>
 <script>
-  const VOICE = { boo: { pitch: 1.6, rate: 1.15 }, ghary: { pitch: 0.7, rate: 0.9 }, lagatha: { pitch: 1.2, rate: 0.85 } };
+  const VOICE = { boo: { pitch: 1.4, rate: 1.15 }, ghary: { pitch: 0.8, rate: 0.9 }, lagatha: { pitch: 1.05, rate: 0.88 } };
+
+  // Real voices per ghost, best first (matched by the start of the voice name, so "Shelley" matches
+  // "Shelley (English (UK))"). Covers macOS, Windows/Edge and Chrome's Google voices.
+  // Lagatha must always be a woman's voice; Ghary and Boo-Launch a man's.
+  const VOICE_PREFS = {
+    lagatha: ['Shelley', 'Flo', 'Sandy', 'Serena', 'Kate', 'Stephanie', 'Martha', 'Moira', 'Google UK English Female',
+              'Microsoft Hazel', 'Microsoft Libby', 'Microsoft Sonia', 'Samantha', 'Karen', 'Tessa', 'Microsoft Zira', 'Google US English'],
+    ghary:   ['Daniel', 'Reed', 'Google UK English Male', 'Microsoft George', 'Microsoft Ryan', 'Fred', 'Albert', 'Microsoft David', 'Ralph'],
+    boo:     ['Rocko', 'Eddy', 'Alex', 'Aaron', 'Microsoft Guy', 'Microsoft Mark', 'Rishi', 'Fred'],
+  };
+  const FEMALE = /female|woman|shelley|flo\b|sandy|serena|kate|stephanie|martha|moira|hazel|libby|sonia|samantha|karen|tessa|zira|victoria|fiona|susan|allison|ava|joanna/i;
+  const MALE = /\bmale|daniel|reed|george|ryan|fred|albert|david|ralph|rocko|eddy|alex|aaron|guy|mark|rishi|tom|oliver|arthur/i;
+  const isFemale = v => FEMALE.test(v.name);
+  const isMale = v => !isFemale(v) && MALE.test(v.name);
+  let voices = [];
+  const loadVoices = () => { voices = ('speechSynthesis' in window ? speechSynthesis.getVoices() : []).filter(v => /^en/i.test(v.lang)); };
+  if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+  function pickVoice(id) {
+    if (!voices.length) loadVoices();
+    const fits = id === 'lagatha' ? isFemale : isMale;
+    for (const p of VOICE_PREFS[id]) {
+      const v = voices.find(v => v.name.startsWith(p) && (id !== 'lagatha' || !isMale(v)));
+      if (v) return v;
+    }
+    return voices.find(fits) || null;                                 // any voice that sounds right
+  }
 
   // ---- The script. Edit freely: { cap } = caption, { who, say } = line, { enter } = ghost appears,
   // { haunt } = screen flicker, { choice } = judge picks, { react } = reaction lines, { agreement } = closing card.
@@ -172,6 +198,9 @@
       setTimeout(() => { if (!ended) { speechSynthesis?.cancel?.(); finish(); } }, 2500 + words.length * 450);
       if ('speechSynthesis' in window) {
         const u = Object.assign(new SpeechSynthesisUtterance(text), VOICE[id]);
+        const v = pickVoice(id); if (v) { u.voice = v; u.lang = v.lang; }
+        el.querySelector('.name').title = v ? `voice: ${v.name}` : 'voice: browser default';
+        console.log('[ghost-voice]', id, v ? v.name : 'default');
         window.__utterance = u;                                  // keep a reference so Chrome can't drop it mid-line
         u.onboundary = e => { if (e.name === 'word') typeNext(); };
         u.onend = finish; u.onerror = finish;
