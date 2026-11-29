@@ -157,7 +157,38 @@ def extract_text(raw: str) -> str:
 # ---- routes ------------------------------------------------------------------------------------
 
 
+BEE_DEVICE_ID = os.environ.get("BEE_DEVICE_ID", "bee-1")
+WAKE_PHRASE = os.environ.get("WAKE_PHRASE", "spirits").lower()
+
+
+def from_bee(body: dict) -> dict | None:
+    """Turn a raw `bee stream --webhook-endpoint` event into a kit event, or None if it isn't one.
+
+    Accepts the event itself ({"utterance": ...}) or wrapped ({"type": "new-utterance", "data": {...}}).
+    Only lines that contain the wake phrase wake the agent; the rest are just stored.
+    """
+    inner = body.get("data") if isinstance(body.get("data"), dict) and "utterance" in body["data"] else body
+    utterance = inner.get("utterance")
+    if not isinstance(utterance, dict):
+        return None
+    text = str(utterance.get("text") or "").strip()
+    out = {
+        "deviceId": BEE_DEVICE_ID,
+        "kind": "bee.utterance",
+        "data": {
+            "text": text,
+            "speaker": utterance.get("speaker"),
+            "conversationId": inner.get("conversation_uuid"),
+        },
+    }
+    if WAKE_PHRASE and WAKE_PHRASE in text.lower():
+        out["askAgent"] = True
+        out["prompt"] = f'Someone near the Bee said: "{text}". Answer as the right ghost and show it on firetv-1.'
+    return out
+
+
 def post_event(body: dict) -> dict:
+    body = from_bee(body) or body
     item = record_event(body.get("deviceId", ""), body.get("kind", "event"), body.get("data") or {})
     reply = None
     if body.get("askAgent"):
