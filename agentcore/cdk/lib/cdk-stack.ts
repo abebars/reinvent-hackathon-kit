@@ -51,6 +51,9 @@ const TOPIC_PREFIX = 'hackkit';
  */
 const API_CUSTOM_DOMAIN = { domainName: 'r2r.avinashdalvi.com', zoneName: 'avinashdalvi.com', zoneId: 'ZR6Z046YX97UO' };
 
+/** A short name for the dashboard (CloudFront), in the same zone: https://ghosts.avinashdalvi.com. '' turns it off. */
+const UI_DOMAIN = 'ghosts.avinashdalvi.com';
+
 /**
  * One stack for the whole kit:
  *   - AgentCore application (runtime + memory) declared in agentcore/agentcore.json
@@ -205,8 +208,23 @@ export class AgentCoreStack extends Stack {
     const oac = new cloudfront.S3OriginAccessControl(this, 'DashboardOac', {
       originAccessControlName: `${this.stackName}-${this.region}-dashboard`,
     });
+    // The dashboard's custom domain needs its certificate in us-east-1, which is where this stack is.
+    const uiZone =
+      UI_DOMAIN && API_CUSTOM_DOMAIN.zoneId
+        ? route53.HostedZone.fromHostedZoneAttributes(this, 'UiZone', {
+            hostedZoneId: API_CUSTOM_DOMAIN.zoneId,
+            zoneName: API_CUSTOM_DOMAIN.zoneName,
+          })
+        : undefined;
+    const uiCertificate = uiZone
+      ? new acm.Certificate(this, 'UiCertificate', {
+          domainName: UI_DOMAIN,
+          validation: acm.CertificateValidation.fromDns(uiZone),
+        })
+      : undefined;
     const distribution = new cloudfront.Distribution(this, 'Dashboard', {
       defaultRootObject: 'index.html',
+      ...(uiCertificate ? { domainNames: [UI_DOMAIN], certificate: uiCertificate } : {}),
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(siteBucket, { originAccessControl: oac }),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
@@ -225,6 +243,14 @@ export class AgentCoreStack extends Stack {
     new CfnOutput(this, 'ApiUrl', { value: httpApi.apiEndpoint });
     if (apiCustomUrl) new CfnOutput(this, 'ApiCustomUrl', { value: apiCustomUrl });
     new CfnOutput(this, 'DashboardUrl', { value: `https://${distribution.distributionDomainName}` });
+    if (uiZone) {
+      new route53.ARecord(this, 'UiDomainRecord', {
+        zone: uiZone,
+        recordName: UI_DOMAIN,
+        target: route53.RecordTarget.fromAlias(new route53Targets.CloudFrontTarget(distribution)),
+      });
+      new CfnOutput(this, 'UiUrl', { value: `https://${UI_DOMAIN}` });
+    }
     new CfnOutput(this, 'AgentRuntimeArn', { value: agent.runtimeArn });
     new CfnOutput(this, 'EventBusName', { value: bus.eventBusName });
     new CfnOutput(this, 'AudioBucketName', { value: audioBucket.bucketName });
