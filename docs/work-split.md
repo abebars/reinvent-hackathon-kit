@@ -139,6 +139,8 @@ A ghost's voice is the `audioUrl` on its `talk` message, so a line and its sound
 
 ## Piece 4: Fire TV app harness
 
+> **Update:** the "TV" is now a web page, `web/dashboard/tv.html`, shown in a browser and shared to the screen. Start with `docs/browser-front-end.md`. It says which file has the message spec and how the page connects. The Vega app below is optional.
+
 **Goal:** the TV receives commands quickly and reports remote presses.
 
 **You own:** `devices/vega/app/src/hackkit.ts`, `App.tsx`, their tests, and the command handling in `web/dashboard/tv.html`.
@@ -153,6 +155,8 @@ A ghost's voice is the `audioUrl` on its `talk` message, so a line and its sound
 **Done when:** a hand-posted `ghost` command changes the screen state on the virtual device.
 
 ## Piece 5: Ghost look and sound
+
+> **Update:** the ghosts are drawn on the browser page `web/dashboard/tv.html` (see `docs/browser-front-end.md`), so the Vega files below are optional.
 
 **Goal:** the ghosts look alive and speak out loud on the TV.
 
