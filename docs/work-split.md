@@ -89,7 +89,7 @@ A ghost's voice is the `audioUrl` on its `talk` message, so a line and its sound
 
 **Ghost art.** PNGs in `web/dashboard/ghosts/`, served by the existing CloudFront, used as `imageUrl`. One image per ghost: the emotion changes the colour, motion and face from `contracts/emotions.json`, not the picture.
 
-**Ghost personalities and emotions.** No ghosts are chosen yet. Each ghost's personality, life history, grudges, relationships, voice and allowed emotions will go in `app/agent/ghosts/` (one file per ghost from `_template.md`, plus an entry in `ghosts.json`), and the README there says how. The agent returns `{ghostId, emotion, text}` for every reply. The shared emotion list is `contracts/emotions.json`, and a test checks the two stay consistent.
+**Ghost personalities and emotions.** The three ghosts (Boo-Launch, Lagatha and Ghary) are defined in `app/agent/ghosts/`. Each ghost's personality, life history, grudges, relationships, voice and allowed emotions will go in `app/agent/ghosts/` (one file per ghost from `_template.md`, plus an entry in `ghosts.json`), and the README there says how. The agent returns `{ghostId, emotion, text}` for every reply. The shared emotion list is `contracts/emotions.json`, and a test checks the two stay consistent.
 
 ## Piece 1: Bee and input
 
@@ -129,7 +129,7 @@ A ghost's voice is the `audioUrl` on its `talk` message, so a line and its sound
 **You own:** `app/agent/` (`prompts.py`, new `ghosts.py`, `tools/ghost.py`, `tools/polly.py`, tests).
 
 **Do:**
-1. A router agent that picks the right ghost from the question. The ghosts are not chosen yet, so build it against the registry in `app/agent/ghosts/` and test it with a fake ghost. Load each ghost's personality, life history, grudges, emotions and voice from there, and reply as `{ghostId, emotion, text}` with text of 25 words or fewer. Read `app/agent/ghosts/README.md` first.
+1. A router agent that picks the right ghost from the question. The three ghosts are in the registry in `app/agent/ghosts/`. Build the router against the registry so it works with whatever is there, and test it with a fake ghost. Load each ghost's personality, life history, grudges, emotions and voice from there, and reply as `{ghostId, emotion, text}` with text of 25 words or fewer. Read `app/agent/ghosts/README.md` first.
 2. AgentCore Memory for grudges and who said what (`app/agent/memory/`).
 3. For each reply: build a `ghost` `talk` message with `contract.ghost_params` and `contract.envelope`, run `contract.validate`, make the Polly voice (save the MP3 to S3) and put its URL in `audioUrl`, then send it over the WebSocket and the queue with the same `id`.
 4. Call `possess_remote` and `consent` through Gateway for the possession beat.
@@ -138,6 +138,8 @@ A ghost's voice is the `audioUrl` on its `talk` message, so a line and its sound
 **Done when:** a test prompt "Spirits, who's haunting this room?" sends valid `ghost` `talk` messages (with an `audioUrl` once a voice is set) for at least two (fake) ghosts. Tests use fakes, no AWS calls.
 
 ## Piece 4: Fire TV app harness
+
+> **Update:** the "TV" is now a web page, `web/dashboard/tv.html`, shown in a browser and shared to the screen. Start with `docs/browser-front-end.md`. It says which file has the message spec and how the page connects. The Vega app below is optional.
 
 **Goal:** the TV receives commands quickly and reports remote presses.
 
@@ -153,6 +155,8 @@ A ghost's voice is the `audioUrl` on its `talk` message, so a line and its sound
 **Done when:** a hand-posted `ghost` command changes the screen state on the virtual device.
 
 ## Piece 5: Ghost look and sound
+
+> **Update:** the ghosts are drawn on the browser page `web/dashboard/tv.html` (see `docs/browser-front-end.md`), so the Vega files below are optional.
 
 **Goal:** the ghosts look alive and speak out loud on the TV.
 

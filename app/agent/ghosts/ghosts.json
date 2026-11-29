@@ -1,4 +1,32 @@
 {
-  "note": "The registry the agent reads. No ghosts are chosen yet: add them here later, one entry per ghost, with a character file of the same id (start from _template.md). `allowedEmotions` must come from contracts/emotions.json (a test checks it). See README.md for the entry format.",
-  "ghosts": []
+  "note": "The registry the agent reads. Three ghosts, matching the art and brief in PR #14 (image paths are /ghosts/<id>.png). Each has a character file of the same id. `allowedEmotions` must come from contracts/emotions.json (a test checks it). Polly voices are starting suggestions: check them in the Polly console. See docs/ghost-sprites.md for which sprite shows which emotion.",
+  "ghosts": [
+    {
+      "id": "boo-launch",
+      "name": "Boo-Launch",
+      "title": "The Product Launch Ghost",
+      "imageUrl": "/ghosts/boo-launch.png",
+      "voice": { "provider": "polly", "voiceId": "Joey", "engine": "neural", "locale": "en-US", "rate": 1.1 },
+      "defaultEmotion": "delighted",
+      "allowedEmotions": ["neutral", "delighted", "smug", "indignant", "sulking", "flustered"]
+    },
+    {
+      "id": "lagatha",
+      "name": "Lagatha",
+      "title": "The Always-Right, Always-Late Victorian",
+      "imageUrl": "/ghosts/lagatha.png",
+      "voice": { "provider": "polly", "voiceId": "Amy", "engine": "neural", "locale": "en-GB", "rate": 0.95 },
+      "defaultEmotion": "smug",
+      "allowedEmotions": ["neutral", "smug", "indignant", "sulking", "flustered", "weary"]
+    },
+    {
+      "id": "ghary",
+      "name": "Ghary",
+      "title": "The Middle Manager of the Afterlife",
+      "imageUrl": "/ghosts/ghary.png",
+      "voice": { "provider": "polly", "voiceId": "Matthew", "engine": "neural", "locale": "en-US", "rate": 0.9 },
+      "defaultEmotion": "weary",
+      "allowedEmotions": ["neutral", "weary", "scheming", "indignant", "flustered", "delighted"]
+    }
+  ]
 }

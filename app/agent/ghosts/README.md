@@ -1,6 +1,6 @@
 # The ghosts
 
-**No ghosts are chosen yet.** The team picks and writes them later. This folder is the framework they plug into. Every ghost is an original character, never a real person.
+**Three ghosts are defined:** Boo-Launch (`boo-launch`), Lagatha (`lagatha`) and Ghary (`ghary`), matching the art and brief in PR #14. This folder is also the framework for adding or changing a ghost. Every ghost is an original character, never a real person.
 
 ## How the pieces use this
 
