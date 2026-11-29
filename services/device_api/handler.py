@@ -249,6 +249,12 @@ def run_agent(prompt: str, actor_id: str, session_id: str | None) -> str:
 
 def post_event(body: dict) -> dict:
     body = from_bee(body) or body
+    if body.get("deviceId") == BEE_DEVICE_ID:
+        # Lines posted already shaped as kit events (the fallback page, curl, the conductor) join the same demo
+        # session as raw Bee lines, so the ghosts remember the conversation whichever way the line arrived.
+        body.setdefault("sessionId", DEMO_SESSION_ID)
+        if body.get("askAgent"):
+            body["data"] = {**(body.get("data") or {}), "woke": True}  # this line answered any open question
     item = record_event(body.get("deviceId", ""), body.get("kind", "event"), body.get("data") or {})
     reply = None
     queued = False
