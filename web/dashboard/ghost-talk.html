@@ -435,6 +435,21 @@
       onDropped: (reason, raw) => console.warn('[ghost-tv] dropped', reason, raw),
     });
   }
+  // Pause: stop collecting messages and silence the current line. Resume: collect again (the TV drops
+  // anything older than 2 minutes, so a long pause does not replay old lines). Clear: empty the stage.
+  let paused = false, liveAudio = null;
+  const _Audio = window.Audio;
+  window.Audio = function (src) { const a = new _Audio(src); liveAudio = a; return a; };
+  function pauseTV() {
+    if (paused) return; paused = true;
+    if (client) client.stop();
+    run++; talkQueue.length = 0;                                   // drop queued lines and cancel the one playing
+    if (liveAudio) { liveAudio.pause(); liveAudio = null; }
+    if (TTS) speechSynthesis.cancel();
+    $('mode').textContent = `⏸ paused · ${device}`;
+  }
+  function resumeTV() { if (!paused) return; paused = false; if (api) goLive(); }
+  Object.assign(window.ghostTV, { pause: pauseTV, resume: resumeTV, clear: () => { run++; reset(); }, isPaused: () => paused });
   (async () => {
     const local = /^(localhost|127\.0\.0\.1|\[::1\]|10\.|192\.168\.)/.test(location.hostname) || location.protocol === 'file:';
     if (!api && q.get('scripted') !== '1' && !local) {
