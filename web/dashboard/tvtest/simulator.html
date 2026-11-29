@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Fire TV Simulator</title>
 <!--
   Mimic a Fire TV on a laptop: the page runs in a true 1920x1080 screen (scaled to fit), with the TV
@@ -15,7 +16,8 @@
   :root { --g:#7CFFB2; }
   * { box-sizing:border-box; }
   html, body { margin:0; height:100%; background:#05080a; color:#E6F5EC; font-family: system-ui, sans-serif; }
-  body { display:grid; grid-template-columns: 1fr 260px; gap:18px; padding:16px; }
+  body { display:grid; grid-template-columns: 1fr 300px; gap:18px; padding:16px; }
+  .left { display:flex; flex-direction:column; gap:12px; min-width:0; }
   .tv { position:relative; background:#000; border:14px solid #111; border-radius:18px; box-shadow:0 0 0 2px #222, 0 20px 60px #000;
         overflow:hidden; align-self:center; aspect-ratio:16/9; width:100%; max-height:calc(100vh - 32px); }
   .tv iframe { position:absolute; top:0; left:0; width:1920px; height:1080px; border:0; transform-origin:0 0; background:#0B1410; }
@@ -36,24 +38,50 @@
   .keys { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
   .keys button { width:52px; height:40px; border-radius:20px; border:0; background:#2a2a2a; color:#ddd; font-size:16px; cursor:pointer; }
   button:active { filter:brightness(1.6); }
+  .presenter { background:#0d1a14; border:1px solid #1d3329; border-radius:12px; padding:10px 12px; font-size:13px; }
+  .presenter .bar { margin-bottom:8px; }
+  .scenes { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+  .scenes button, #say button { background:#13261d; color:var(--g); border:1px solid #2c4a3b; border-radius:999px; padding:5px 11px; font:inherit; cursor:pointer; }
+  .scenes button:hover, #say button:hover { background:#1f4a35; }
+  .via { display:flex; flex-direction:column; gap:2px; margin-bottom:8px; font-size:12px; color:#8AA595; } .via b { color:#E6F5EC; }
+  #say { display:flex; gap:6px; margin-bottom:8px; } #say input { flex:1; }
+  #timeline { font-family: ui-monospace, monospace; font-size:12px; max-height:150px; overflow:auto; line-height:1.5; }
+  #timeline .agent { color:#7CFFB2; } #timeline .error { color:#EF476F; } #timeline .cmd { color:#C8A2FF; } #timeline .dev { color:#E6F5EC; }
   #log { font-family: ui-monospace, monospace; font-size:11px; color:#8AA595; min-height:3em; }
   .hint { color:#8AA595; font-size:12px; line-height:1.4; }
 </style>
 </head>
 <body>
+<div class="left">
 <div class="tv" id="tv">
   <iframe id="screen" allow="autoplay" title="Fire TV screen"></iframe>
   <div class="safe" id="safe"><span>TV safe area (5%)</span></div>
+</div>
+<section class="presenter" id="presenterPanel">
+  <div class="bar"><b>🎤 Presenter</b> <span class="hint">sends POST /events like the Bee (docs/api.md). Wakes the real agent.</span></div>
+  <div class="scenes">
+    <button data-line="I call upon the ghosts here present.">1 Summon</button>
+    <button data-line="Introduce yourself, ghosts.">2 Introduce</button>
+    <button data-line="Ghosts, what is the winner of this team going to spend their money on?">3 Question</button>
+    <button data-line="A very large team dinner.">4 Answer</button>
+    <button data-line="Ghosts, where should we keep all the photos from today?">5 Question 2</button>
+    <button data-line="Hey, I'm not answering that. I'm the one asking the questions here.">6 Decline</button>
+  </div>
+  <div class="via"><label><input type="radio" name="via" value="events" checked> via <b>POST /events</b> (like the Bee: wake word, reply window, shared demo session)</label>
+    <label><input type="radio" name="via" value="ask"> via <b>POST /ask</b> (workaround: own session, waits for the agent)</label></div>
+  <form id="say"><input type="text" id="line" placeholder="Or type a presenter line… (say “ghosts” to wake them)"><button>Send</button></form>
+  <div id="timeline"><div class="hint">Timeline (GET /events) appears here once you send a line.</div></div>
+</section>
 </div>
 <aside>
   <h1>📺 Fire TV simulator</h1>
   <fieldset><legend>Show on the TV</legend>
     <select id="app">
-      <option value="../ghost-talk.html">Ghost show (scripted six scenes)</option>
+      <option value="live" selected>LIVE: ghosts from the real agent (API)</option>
+      <option value="../ghost-talk.html">Scripted demo (no API, no agent)</option>
       <option value="index.html">TV check page</option>
-      <option value="live">Ghost show, live from the API</option>
     </select>
-    <input type="text" id="api" placeholder="ApiUrl for live mode (https://…)" style="margin-top:6px;display:none">
+    <input type="text" id="api" value="https://1aqpi6hisg.execute-api.us-east-1.amazonaws.com" placeholder="ApiUrl (docs/api.md)" style="margin-top:6px;display:none">
   </fieldset>
   <fieldset><legend>Fire TV limits</legend>
     <label><input type="checkbox" id="notts" checked> No built-in voice (Silk)</label>
@@ -100,6 +128,51 @@
     setTimeout(() => frame.focus(), 300);
   }
   ['app', 'notts', 'autoplay', 'polly', 'safearea'].forEach(id => $(id).onchange = load);
+
+  // ---- Presenter: POST /events in the Bee's shape, then watch GET /events (docs/api.md).
+  const apiBase = () => $('api').value.trim().replace(/\/+$/, '');
+  let since = 0, watching = null;
+  const ASK_SESSION = `ghost-simulator-session-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;   // 33+ chars
+  async function sendLine(text) {
+    if (!text.trim()) return;
+    if ($('app').value !== 'live') { $('app').value = 'live'; load(); }          // show what the agent sends
+    since = since || Date.now() - 2000;
+    const via = document.querySelector('input[name=via]:checked').value;
+    try {
+      if (via === 'ask') {                 // POST /ask: waits for the agent (up to 30 s), its own session for this page
+        addRow('dev', `→ "${text}"  (POST /ask, waiting for the agent…)`);
+        const res = await fetch(`${apiBase()}/ask`, { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ prompt: `Someone near the Bee said: "${text}". Answer as the right ghost and show it on firetv-1.`,
+                                 actorId: 'simulator', sessionId: ASK_SESSION }) });
+        const r = await res.json();
+        addRow(res.ok ? 'agent' : 'error', res.ok ? `← /ask replied (${res.status})` : `POST /ask failed (${res.status}): ${r.error || r.message || 'timeout?'}`);
+      } else {
+        const res = await fetch(`${apiBase()}/events`, { method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ utterance: { text, speaker: 'presenter' } }) });
+        const r = await res.json();
+        addRow('dev', `→ "${text}"  ${r.queued ? '(agent woken)' : '(stored only: no wake word / reply window)'}`);
+      }
+    } catch (err) { addRow('error', `POST /${via} failed: ${err.message}`); }
+    if (!watching) watching = setInterval(watchTimeline, 2000);
+  }
+  const shown = new Set();
+  function addRow(cls, text) { const d = document.createElement('div'); d.className = cls; d.textContent = text;
+    const t = $('timeline'); if (t.querySelector('.hint')) t.innerHTML = ''; t.prepend(d); }
+  async function watchTimeline() {
+    try {
+      const { events = [] } = await (await fetch(`${apiBase()}/events?since=${since}&limit=50`)).json();
+      for (const e of events.reverse()) {
+        if (shown.has(e.sk)) continue; shown.add(e.sk);
+        const d = e.data || {}, time = new Date(e.ts).toLocaleTimeString();
+        if (e.kind === 'agent.reply') addRow('agent', `${time} agent.reply: ${d.text || ''}`);
+        else if (e.kind === 'agent.error') addRow('error', `${time} agent.error: ${d.error || ''} ${d.message || ''}`);
+        else if (e.kind.startsWith('command.')) addRow('cmd', `${time} ${e.kind} ${d.ghostId || ''} ${d.state || ''} ${d.emotion || ''}${d.asks ? ' ASKS' : ''} ${d.text ? '“' + d.text + '”' : ''}`);
+        else if (e.kind !== 'remote.press') addRow('dev', `${time} ${e.kind} ${d.text ? '“' + d.text + '”' : ''}${d.woke ? ' (woke agent)' : ''}`);
+      }
+    } catch (_) {}
+  }
+  document.querySelectorAll('[data-line]').forEach(b => b.onclick = () => sendLine(b.dataset.line));
+  $('say').onsubmit = e => { e.preventDefault(); sendLine($('line').value); $('line').value = ''; };
   $('api').onchange = load;
 
   // The remote: send the same key events a Fire TV remote sends, into the TV page.
