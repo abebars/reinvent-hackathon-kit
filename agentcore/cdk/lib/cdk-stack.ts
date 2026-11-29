@@ -131,6 +131,8 @@ export class AgentCoreStack extends Stack {
     agent.addEnvironmentVariable('TABLE_NAME', table.tableName);
     agent.addEnvironmentVariable('BUS_NAME', bus.eventBusName);
     agent.addEnvironmentVariable('TOPIC_PREFIX', TOPIC_PREFIX);
+    // Pinned here because the runtime never sees .env.local. Matches DEFAULT_MODEL_ID in app/agent/model/load.py.
+    agent.addEnvironmentVariable('MODEL_ID', 'us.amazon.nova-2-lite-v1:0');
 
     // ---- Live dashboard ---------------------------------------------------------------------------
     const siteBucket = new s3.Bucket(this, 'DashboardBucket', {
@@ -139,10 +141,15 @@ export class AgentCoreStack extends Stack {
       removalPolicy: RemovalPolicy.DESTROY,
       autoDeleteObjects: true,
     });
+    // Named explicitly: the auto-generated name collides with an access control left behind by a
+    // failed first deploy, and CloudFront names are unique per account.
+    const oac = new cloudfront.S3OriginAccessControl(this, 'DashboardOac', {
+      originAccessControlName: `${this.stackName}-${this.region}-dashboard`,
+    });
     const distribution = new cloudfront.Distribution(this, 'Dashboard', {
       defaultRootObject: 'index.html',
       defaultBehavior: {
-        origin: origins.S3BucketOrigin.withOriginAccessControl(siteBucket),
+        origin: origins.S3BucketOrigin.withOriginAccessControl(siteBucket, { originAccessControl: oac }),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
       },
     });
