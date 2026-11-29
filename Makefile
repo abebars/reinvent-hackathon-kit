@@ -7,7 +7,10 @@ ifeq ($(strip $(AWS_REGION)),)
 AWS_REGION := us-east-1
 endif
 export AWS_REGION
-API ?= $(shell jq -r '.. | .ApiUrl? // empty' agentcore/.cli/deployed-state.json 2>/dev/null | head -1)
+# The deployed API URL, read from the stack's outputs (deployed-state.json holds no outputs, and it has the
+# account id, so it stays uncommitted). Evaluated only by targets that use it: make smoke, make vega-config.
+STACK ?= AgentCore-hackkit-default
+API ?= $(shell aws cloudformation describe-stacks --region $(AWS_REGION) --stack-name $(STACK) --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text 2>/dev/null)
 
 doctor: ## laptop preflight, safe on camera (masks account id)
 	./scripts/doctor.sh

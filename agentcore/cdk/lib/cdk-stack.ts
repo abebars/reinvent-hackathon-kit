@@ -74,7 +74,10 @@ export class AgentCoreStack extends Stack {
       runtime: lambda.Runtime.PYTHON_3_13,
       handler: 'handler.handler',
       code: lambda.Code.fromAsset(path.join(repoRoot(), 'services', 'device_api')),
-      timeout: Duration.seconds(30),
+      // API Gateway still cuts HTTP requests at 30 s; the longer timeout is for the async agent copy
+      // that POST /events starts (see handler.post_event).
+      timeout: Duration.seconds(120),
+      retryAttempts: 0, // a retried async agent call would make a ghost say its line twice
       memorySize: 512,
       logGroup: new logs.LogGroup(this, 'DeviceApiLogs', {
         retention: logs.RetentionDays.ONE_WEEK,
@@ -85,11 +88,20 @@ export class AgentCoreStack extends Stack {
         BUS_NAME: bus.eventBusName,
         AGENT_RUNTIME_ARN: agent.runtimeArn,
         TOPIC_PREFIX,
+        // Ghost Channels (docs/demo-scenes.md): wake words, the reply window after a ghost asks, one demo session.
+        WAKE_PHRASE: 'ghost,spirits',
+        REPLY_WINDOW_SECONDS: '45',
+        DEMO_SESSION_ID: 'ghost-channels-demo-session-0000000001',
       },
     });
     table.grantReadWriteData(deviceApi);
     bus.grantPutEventsTo(deviceApi);
     agent.grantInvoke(deviceApi);
+    // POST /events invokes this same function asynchronously to run the agent. A separate policy (not the
+    // role's default policy) avoids a circular dependency between the function and its own ARN.
+    new iam.Policy(this, 'DeviceApiSelfInvoke', {
+      statements: [new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [deviceApi.functionArn] })],
+    }).attachToRole(deviceApi.role!);
 
     const httpApi = new apigw.HttpApi(this, 'HttpApi', {
       corsPreflight: {
@@ -134,6 +146,19 @@ export class AgentCoreStack extends Stack {
     // Pinned here because the runtime never sees .env.local. Matches DEFAULT_MODEL_ID in app/agent/model/load.py.
     agent.addEnvironmentVariable('MODEL_ID', 'us.amazon.nova-2-lite-v1:0');
 
+    // ---- Ghost voices: the agent synthesizes with Polly, saves the MP3 under audio/, and sends the TV a
+    // presigned URL in a `speak` command. Clips only matter for the demo, so they expire after a day.
+    const audioBucket = new s3.Bucket(this, 'AudioBucket', {
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+      lifecycleRules: [{ expiration: Duration.days(1) }],
+    });
+    agent.grant(['s3:PutObject', 's3:GetObject'], [audioBucket.arnForObjects('audio/*')]);
+    agent.grant(['polly:SynthesizeSpeech'], ['*']); // Polly has no resource-level scoping for plain synthesis
+    agent.addEnvironmentVariable('AUDIO_BUCKET', audioBucket.bucketName);
+
     // ---- Live dashboard ---------------------------------------------------------------------------
     const siteBucket = new s3.Bucket(this, 'DashboardBucket', {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -167,5 +192,6 @@ export class AgentCoreStack extends Stack {
     new CfnOutput(this, 'DashboardUrl', { value: `https://${distribution.distributionDomainName}` });
     new CfnOutput(this, 'AgentRuntimeArn', { value: agent.runtimeArn });
     new CfnOutput(this, 'EventBusName', { value: bus.eventBusName });
+    new CfnOutput(this, 'AudioBucketName', { value: audioBucket.bucketName });
   }
 }
