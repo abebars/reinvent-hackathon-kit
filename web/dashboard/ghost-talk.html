@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
 <title>Ghost Talk</title>
 <!--
   Ghost Channels TV prototype. Follows docs/demo-scenes.md (six scenes) and the TV commands in
@@ -121,6 +122,8 @@
 <div id="policy"><div class="decision"></div><div class="tool"></div><div class="rule"></div><div class="req"></div></div>
 <div id="mode">scripted</div>
 <div id="start"><div>👻</div><b>Ghost Channels</b><span>Press OK to begin</span></div>
+<script src="protocol.js"></script>
+<script src="ghost-client.js"></script>
 <script>
 
   // ---- Fire TV limits, for testing on a laptop (tvtest/simulator.html sets these):
@@ -155,12 +158,17 @@
     weary:     { accent: '#8D99AE', motion: 'sink',      emoji: '😩', frame: 'sulk' },
     scheming:  { accent: '#06D6A0', motion: 'lean-in',   emoji: '😈', frame: null },
   };
-  const FRAME_OVERRIDE = { ghary: { weary: 'temples', delighted: 'stamp' }, 'boo-launch': { delighted: 'hype' }, lagatha: { smug: 'merged' } };
+  // Which sprite shows which emotion: docs/ghost-sprites.md. Not listed = the base picture.
+  const SPRITES = {
+    'boo-launch': { delighted: 'hype', smug: 'win', indignant: 'angry', sulking: 'sulk', flustered: 'shock' },
+    lagatha:      { smug: 'win', indignant: 'angry', sulking: 'sulk', flustered: 'shock', weary: 'watch' },
+    ghary:        { delighted: 'win', indignant: 'angry', flustered: 'shock', weary: 'temples', scheming: 'stamp' },
+  };
 
   // ---- The ghosts, as in app/agent/ghosts/ghosts.json (name, image, voice hint).
   const GHOSTS = {
     'boo-launch': { name: 'Boo-Launch', imageUrl: '/ghosts/boo-launch.png', voice: { voiceId: 'Joey', locale: 'en-US', rate: 1.15, pitch: 1.3 } },
-    ghary:        { name: 'Ghary',      imageUrl: '/ghosts/ghary.png',      voice: { voiceId: 'Brian', locale: 'en-GB', rate: 0.9, pitch: 0.8 } },
+    ghary:        { name: 'Ghary',      imageUrl: '/ghosts/ghary.png',      voice: { voiceId: 'Matthew', locale: 'en-US', rate: 0.9, pitch: 0.8 } },
     lagatha:      { name: 'Lagatha',    imageUrl: '/ghosts/lagatha.png',    voice: { voiceId: 'Amy', locale: 'en-GB', rate: 0.9, pitch: 1.05 } },
   };
 
@@ -178,12 +186,12 @@
       talk('ghary', 'weary', "Ghary, Afterlife Operations. I died in a 1987 meeting. My request to haunt the bedroom is still pending approval."),
       talk('lagatha', 'smug', "Lady Lagatha. Eventually consistent, darling. I arrived at my own funeral forty years late, and I was right about everything.") ] },
     question: { presenter: 'Ghosts, what is the winner of this team going to spend their money on?', messages: () => [
-      talk('boo-launch', 'scheming', "Bedrock tokens! Feed my token budget and I'll haunt re:Invent forever. Quick question: how many tokens is a hundred thousand dollars?", true) ] },
+      talk('boo-launch', 'smug', "Bedrock tokens! Feed my token budget and I'll haunt re:Invent forever. Quick question: how many tokens is a hundred thousand dollars?", true) ] },
     answer: { presenter: 'A very large team dinner.', messages: () => [
       talk('ghary', 'indignant', "A dinner? That needs a ticket. And a receipt. Cost Explorer will want a word."),
       talk('lagatha', 'smug', "I ordered dessert for that dinner yesterday. It arrives eventually.") ] },
     question2: { presenter: 'Ghosts, where should we keep all the photos from today?', messages: () => [
-      talk('lagatha', 'delighted', "S3 Glacier, darling. Retrieval takes hours, which is simply my personality."),
+      talk('lagatha', 'smug', "S3 Glacier, darling. Retrieval takes hours, which is simply my personality."),
       talk('boo-launch', 'delighted', "Introducing: eleven nines of durability for your selfies! Better than I managed. Do the judges want copies?", true) ] },
     decline: { presenter: "Hey, I'm not answering that. I'm the one asking the questions here.", messages: () => [
       msg('nudge_cursor', { durationMs: 1500 }),
@@ -222,6 +230,10 @@
   const stage = $('stage');
   const FRAME_NAMES = ['talk1', 'talk2', 'blink', 'win', 'angry', 'sulk', 'shock', 'hype', 'deprecated', 'stamp', 'temples', 'merged', 'watch'];
   const have = {}, rest = {}, base = {};
+  const SPECIAL = { 'boo-launch': ['deprecated'], lagatha: ['merged'], ghary: ['stamp'] };   // docs/ghost-sprites.md
+  const framesFor = id => SPRITES[id]
+    ? [...new Set(['talk1', 'talk2', 'blink', ...Object.values(SPRITES[id]), ...(SPECIAL[id] || [])])]
+    : FRAME_NAMES;                                       // a ghost we don't know: try the usual names
   const asset = url => (url || '').startsWith('/') ? url.slice(1) : url;   // "/ghosts/x.png" is relative to the dashboard
   function ghostEl(id, p = {}) {
     let el = document.getElementById(id);
@@ -232,7 +244,7 @@
     }
     if (!base[id] || p.imageUrl) {
       base[id] = (asset(p.imageUrl) || `ghosts/${id}.png`).replace(/\.png$/, '');
-      if (!have[id]) { have[id] = new Set(); FRAME_NAMES.forEach(f => { const i = new Image(); i.onload = () => have[id].add(f); i.src = `${base[id]}-${f}.png`; }); }
+      if (!have[id]) { have[id] = new Set(); framesFor(id).forEach(f => { const i = new Image(); i.onload = () => have[id].add(f); i.src = `${base[id]}-${f}.png`; }); }
       frame(id, rest[id], el);
     }
     if (p.name) { const l = el.querySelector('.label'); if (l) l.textContent = p.name; el.querySelector('img').alt = p.name; }
@@ -255,7 +267,7 @@
     el.classList.remove(...[...el.classList].filter(c => c.startsWith('m-')));
     if (e.motion !== 'float') el.classList.add(`m-${e.motion}`);
     el.querySelector('.mood').textContent = e.emoji;
-    rest[id] = (FRAME_OVERRIDE[id] || {})[emotion] ?? e.frame;
+    rest[id] = SPRITES[id] ? (SPRITES[id][emotion] || null) : e.frame;   // unknown ghosts: generic face
     frame(id, rest[id]);
   }
 
@@ -267,19 +279,17 @@
   function playLine(p, r) {
     const id = p.ghostId, el = ghostEl(id, p), bubble = el.querySelector('.bubble'), img = el.querySelector('img');
     const text = p.text, words = text.split(/\s+/);
-    const holdMs = Math.min(30000, p.durationMs || Math.max(2000, 400 * words.length));
+    const holdMs = GhostProtocol.talkHoldMs(p);
     stage.classList.add('speaking'); el.classList.add('talking'); bubble.textContent = '';
-    const mouth = [];
-    const bounce = () => {
-      el.classList.remove('word'); void img.offsetWidth; el.classList.add('word');
-      mouth.forEach(clearTimeout); mouth.length = 0;
-      frame(id, 'talk2'); mouth.push(setTimeout(() => frame(id, 'talk1'), 90), setTimeout(() => frame(id, rest[id]), 190));
-    };
+    const mouth = [];                                    // kept for finish(); the mouth itself runs on a timer
+    let open = false;
+    const flap = setInterval(() => { open = !open; frame(id, open ? 'talk2' : 'talk1'); }, 150);   // docs/ghost-sprites.md
+    const bounce = () => { el.classList.remove('word'); void img.offsetWidth; el.classList.add('word'); };
     return new Promise(done => {
       let i = 0, ended = false, typer, audio;
       const typeNext = () => { if (i < words.length) { bubble.textContent += (i ? ' ' : '') + words[i++]; bounce(); } };
       const typeOnTimer = ms => { clearInterval(typer); typer = setInterval(() => { if (!alive(r)) return finish(); typeNext(); }, ms); };
-      const finish = () => { if (ended) return; ended = true; clearInterval(typer); clearTimeout(cap); mouth.forEach(clearTimeout);
+      const finish = () => { if (ended) return; ended = true; clearInterval(typer); clearInterval(flap); clearTimeout(cap); mouth.forEach(clearTimeout);
         if (audio) audio.pause(); bubble.textContent = text; frame(id, rest[id]);
         setTimeout(() => { el.classList.remove('talking', 'word'); stage.classList.remove('speaking'); done(); }, alive(r) ? 500 : 0); };
       const cap = setTimeout(() => { if (TTS) speechSynthesis.cancel(); finish(); }, 30000);
@@ -315,7 +325,7 @@
       if (p.asks && alive(r)) {
         ghostEl(p.ghostId).classList.add('asking'); $('listening').classList.add('on');
         listenTimer = setTimeout(() => { $('listening').classList.remove('on'); document.querySelectorAll('.asking').forEach(e => e.classList.remove('asking')); },
-          Math.min(120000, Math.max(5000, p.listenMs || 45000)));
+          GhostProtocol.listenMs(p));
       }
     }
     talking = false;
@@ -348,10 +358,11 @@
       case 'policy': {
         const card = $('policy'); clearTimeout(policyTimer);
         card.className = `on ${p.decision === 'ALLOW' ? 'allow' : 'deny'}`;
+        if (document.getElementById('ghary')?.classList.contains('here')) { frame('ghary', 'stamp'); setTimeout(() => frame('ghary', rest.ghary), GhostProtocol.policyHoldMs(p)); }
         card.querySelector('.decision').textContent = p.decision === 'ALLOW' ? '✅ ALLOWED by AgentCore Policy' : '⛔ DENIED by AgentCore Policy';
         card.querySelector('.tool').textContent = p.tool || ''; card.querySelector('.rule').textContent = p.rule || '';
         card.querySelector('.req').textContent = p.requestId ? `request ${p.requestId}` : '';
-        policyTimer = setTimeout(() => card.className = '', Math.min(15000, Math.max(2000, p.holdMs || 6000))); return;
+        policyTimer = setTimeout(() => card.className = '', GhostProtocol.policyHoldMs(p)); return;
       }
       case 'clear': reset(); return;
       default: console.log('[ghost-tv] unknown action', m.action);
@@ -384,7 +395,7 @@
     document.querySelectorAll('.ghost').forEach(e => { e.className = 'ghost'; e.querySelector('.bubble').textContent = ''; e.querySelector('.mood').textContent = ''; });
     for (const id in rest) rest[id] = null;
     document.querySelectorAll('.ghost').forEach(e => frame(e.id, null));
-    $('lagatha')?.classList.add('pending');
+    if (!client) $('lagatha')?.classList.add('pending');   // scripted only: live starts with an empty stage
     document.documentElement.style.removeProperty('--bg'); document.documentElement.style.removeProperty('--glow');
     stage.classList.remove('speaking'); $('listening').classList.remove('on'); document.body.classList.remove('haunt');
   }
@@ -394,37 +405,48 @@
   document.querySelectorAll('[data-scene]').forEach(b => b.onclick = () => playOne(b.dataset.scene));
   $('playall').onclick = playAll; $('stop').onclick = stop;
   addEventListener('keyup', e => {
-    if (api) return;
+    if (client) return;
     if (e.key === 'Escape') stop();
     else if (e.key === 'Enter' && document.activeElement.tagName !== 'BUTTON') playAll();
     else if (/^[1-6]$/.test(e.key)) playOne(ORDER[+e.key - 1]);
   });
 
-  // ---- Live mode: ?api=<ApiUrl>&device=<id> polls GET /commands and draws what the agent sends.
-  const q = new URLSearchParams(location.search), api = (q.get('api') || '').replace(/\/+$/, ''), device = q.get('device') || 'firetv-2';
-  const seen = new Set(), seenOrder = [];
-  const fresh = m => { if (!m.id || seen.has(m.id)) return false; seen.add(m.id); seenOrder.push(m.id); if (seenOrder.length > 500) seen.delete(seenOrder.shift()); return true; };
-  const order = (a, b) => (a.ts || 0) - (b.ts || 0) || (a.seq || 0) - (b.seq || 0) || String(a.id).localeCompare(String(b.id));
-  window.ghostTV = { apply, SCENES, EMOTIONS, receive: list => [].concat(list).filter(Boolean).filter(fresh).sort(order).forEach(m => apply(m)) };
+  // ---- Live mode (docs/browser-front-end.md): GhostClient polls GET /commands, drops invalid, other-device,
+  // stale (over 2 min) and repeated messages, and hands each one over once, in order. Remote keys are reported
+  // as remote.press, never with askAgent. ?api= wins; otherwise config.json (the deployed dashboard has one).
+  // ?scripted=1 forces the scripted show even where config.json exists.
+  const q = new URLSearchParams(location.search), device = q.get('device') || 'firetv-1';
+  let api = (q.get('api') || '').replace(/\/+$/, ''), client = null;
+  const dedupe = new GhostProtocol.Deduper(500);
+  window.ghostTV = { apply, SCENES, EMOTIONS, SPRITES,
+    receive: list => [].concat(list).map(m => GhostProtocol.parseMessage(m)).filter(r => r.ok).map(r => r.message)
+      .filter(m => dedupe.firstTime(m.id)).sort(GhostProtocol.compareMessages).forEach(m => apply(m)) };
+  const KEY_NAMES = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'select',
+                      ' ': 'playpause', Backspace: 'back', Escape: 'back', MediaPlayPause: 'playpause' };
+  addEventListener('keyup', e => { const k = KEY_NAMES[e.key]; if (client && k) client.reportKey(k); });
+  function goLive() {
+    $('lagatha')?.classList.remove('pending');          // live: nobody is on stage until the agent summons them
+    $('mode').textContent = `connecting · ${device}`; $('controls').style.display = 'none';
+    $('presenter').textContent = 'Waiting for the ghosts…';
+    client = GhostClient.start({
+      api, deviceId: device,
+      onMessage: m => apply(m),
+      onStatus: s => { $('mode').textContent = `${s} · ${device}`; },
+      onDropped: (reason, raw) => console.warn('[ghost-tv] dropped', reason, raw),
+    });
+  }
+  (async () => {
+    const local = /^(localhost|127\.0\.0\.1|\[::1\]|10\.|192\.168\.)/.test(location.hostname) || location.protocol === 'file:';
+    if (!api && q.get('scripted') !== '1' && !local) {
+      try { api = ((await (await fetch('config.json', { cache: 'no-store' })).json()).apiUrl || '').replace(/\/+$/, ''); } catch (_) {}
+    }
+    if (api) goLive();
+  })();
   reset();
   if (Q.get('start') === '1' || SIM.has('autoplay')) {
     $('start').classList.add('on');
     const go = () => { $('start').classList.remove('on'); removeEventListener('keydown', go, true); removeEventListener('click', go, true); };
     addEventListener('keydown', go, true); addEventListener('click', go, true);
-  }
-  if (api) {
-    $('mode').textContent = `live · ${device}`; $('controls').style.display = 'none';
-    $('presenter').textContent = 'Waiting for the ghosts…';
-    const poll = async () => {
-      try {
-        const res = await fetch(`${api}/commands?deviceId=${encodeURIComponent(device)}`);
-        const { commands = [] } = await res.json();
-        commands.filter(m => !m.deviceId || m.deviceId === device).filter(fresh).sort(order).forEach(m => apply(m));
-        $('mode').textContent = `live · ${device}`;
-      } catch (_) { $('mode').textContent = `offline · ${device}`; }
-      setTimeout(poll, 1000);
-    };
-    poll();
   }
 </script>
 </body>
