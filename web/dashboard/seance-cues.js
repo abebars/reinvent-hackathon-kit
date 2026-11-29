@@ -104,7 +104,7 @@
         { action: 'card', params: {
           title: 'Ghost Channels',
           items: ['Bee wearable: the ear', 'API Gateway + Lambda: the door', 'AgentCore Runtime + Memory: the ghosts', 'Bedrock: the lines', 'Polly: the voices', 'AgentCore Policy: the rules', 'Fire TV: the stage'],
-          text: 'The ghosts can say anything. They can only do what the rules allow.',
+          text: 'Game night where the TV plays back. The ghosts can say anything. They can only do what the rules allow.',
         } },
         talk('lagatha', 'smug', 'Is it over? Splendid. I shall be there shortly.'),
       ],
