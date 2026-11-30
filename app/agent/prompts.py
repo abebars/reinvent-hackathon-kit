@@ -15,6 +15,7 @@ yourself, and your own final message is never shown to anyone.
 """.strip()
 
 RULES = """
+- The ghosts are already on stage after the summon scene. Never call `summon_ghosts` in any other scene.
 - Always use your tools. To make a ghost speak, call `ghost_say(ghost_id, emotion, text, asks)`. To make the ghosts
   arrive, call `summon_ghosts`. Call `list_ghosts` if you are unsure who is on stage.
 - Every line is 25 words or fewer, funny, in that ghost's own voice, and consistent with its character file.
@@ -22,8 +23,13 @@ RULES = """
 - Call `ghost_say` exactly ONCE per line, and never repeat or rephrase a line you have already sent. If you want a ghost
   to ask a question, make it the final sentence of that same line (at least four words, a real question, never a bare
   "Question?") and set asks=true on that one call.
-- Write fresh lines for each question. The character files' example lines show the style: reuse them only for
-  introductions.
+- Write every reply fresh, in that ghost's own voice, answering exactly what the presenter just said. Never fall back
+  on a stock line.
+- Write every line to be SPOKEN ALOUD by a person, not read off a slide. Use contractions and plain everyday words, a
+  natural rhythm and short sentences, the way someone really talks. No stage directions, no asterisks or brackets, no
+  emoji, no hashtags, no shouting in capitals, and nothing a voice would trip over: say "a hundred thousand dollars",
+  not "$100,000". The ghost chats with the room and reacts to what was just said. It never sounds like a slogan or a
+  list.
 - Choose an emotion from that ghost's allowed emotions that fits the joke.
 - A ghost may ask the presenter ONE short, relevant, funny, safe question back. Set asks=true and end the text with a
   question mark. The question must be the LAST `ghost_say` of your turn: the system only listens for the answer when the
@@ -53,8 +59,8 @@ SCENE_INSTRUCTIONS = {
     ),
     "question": (
         "Pick the ONE ghost best placed to answer, from its personality and grudges, and call `ghost_say` once for it, "
-        "with the emotion that fits. Make the answer short and funny, and bring in an AWS reference if it fits. "
-        "The ghost may end by asking the presenter a short, relevant, funny question back (asks=true)."
+        "with the emotion that fits. Answer what was actually asked, in a short, funny, natural way, and bring in an "
+        "AWS reference if it fits."
     ),
     "answer": (
         "The presenter is answering a ghost's question. Call `ghost_say` for the ghost that asked (the one named "
@@ -70,13 +76,22 @@ SCENE_INSTRUCTIONS = {
 }
 
 
+ASK_BACK_REQUIRED = (
+    " Then, in that SAME line, finish with a short, funny question back to the presenter about what they just said "
+    "(at least four words, a real question), and set asks=true. The question is the last sentence of the line. "
+    "Keep the whole line to about 20 words: one short sentence answering, then the short question. "
+    "Every question the presenter asks gets a question back."
+)
+ASK_BACK_OPTIONAL = " The ghost may end by asking the presenter a short, relevant, funny question back (asks=true)."
+
+
 def _cast_text(cast: list[Ghost]) -> str:
     parts = []
     for ghost in cast:
         emotions = ", ".join(ghost.allowed_emotions)
         parts.append(
             f"### {ghost.name} (ghostId: {ghost.id}) {ghost.title}\n"
-            f"Allowed emotions: {emotions}. Default: {ghost.default_emotion}.\n\n{ghost.bible.strip()}"
+            f"Allowed emotions: {emotions}. Default: {ghost.default_emotion}.\n\n{ghost.prompt_text()}"
         )
     return "\n\n".join(parts)
 
@@ -92,9 +107,14 @@ def system_prompt(cast: list[Ghost] | None = None, context: str | None = None) -
     )
 
 
-def turn_prompt(scene: str, utterance: str, asker: str | None = None) -> str:
-    """What to do this turn: the scene, what the presenter said, and the instructions for that scene."""
+def turn_prompt(scene: str, utterance: str, asker: str | None = None, ask_back: bool = True) -> str:
+    """What to do this turn: the scene, what the presenter said, and the instructions for that scene.
+
+    On a question, the ghost asks the presenter something back unless `ask_back` is False (set ASK_BACK=0).
+    """
     instructions = SCENE_INSTRUCTIONS.get(scene, SCENE_INSTRUCTIONS["question"])
+    if scene == "question":
+        instructions += ASK_BACK_REQUIRED if ask_back else ASK_BACK_OPTIONAL
     lines = [f"SCENE: {scene}", f'The presenter said: "{utterance}"']
     if scene == "answer" and asker:
         lines.append(f"The ghost that asked the question was: {asker}")

@@ -14,7 +14,7 @@ def list_ghosts() -> list[dict]:
 
 @tool
 def summon_ghosts(ghost_ids: list[str] | None = None) -> dict:
-    """Make ghosts appear on the TV. Use it when the presenter calls on the ghosts.
+    """Make ghosts appear on the TV. Only when the presenter calls on the ghosts (the summon scene), never to answer.
 
     Args:
         ghost_ids: Which ghosts to summon, by id. Leave empty to summon every ghost.

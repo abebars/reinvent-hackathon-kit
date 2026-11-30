@@ -6,6 +6,7 @@ that scene is answered straight away. This is a pure function over a Stage, so i
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 
 from prompts import turn_prompt
@@ -36,7 +37,9 @@ def plan_turn(payload: dict, prompt: object, actor_id: str, stage: Stage) -> Tur
     awaiting = kind == "reply" or (kind is None and window is not None)
     scene = classify(utterance, awaiting)
     stage.state.close_reply_window(actor_id)  # a ghost that asks again opens a new one
+    stage.scene = scene
     if scene == "summon":
         result = stage.summon()
         return Turn(scene, utterance, awaiting, asker, fast_reply=f"Summoned: {', '.join(result.get('ghosts', []))}")
-    return Turn(scene, utterance, awaiting, asker, prompt=turn_prompt(scene, utterance, asker))
+    ask_back = os.getenv("ASK_BACK", "1") != "0"  # every question gets a question back, unless ASK_BACK=0
+    return Turn(scene, utterance, awaiting, asker, prompt=turn_prompt(scene, utterance, asker, ask_back))

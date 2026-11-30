@@ -7,6 +7,7 @@ import {
   type StackProps,
   aws_apigatewayv2 as apigw,
   aws_apigatewayv2_integrations as integrations,
+  aws_certificatemanager as acm,
   aws_cloudfront as cloudfront,
   aws_cloudfront_origins as origins,
   aws_dynamodb as dynamodb,
@@ -15,6 +16,8 @@ import {
   aws_iot as iot,
   aws_lambda as lambda,
   aws_logs as logs,
+  aws_route53 as route53,
+  aws_route53_targets as route53Targets,
   aws_s3 as s3,
   aws_s3_deployment as s3deploy,
 } from 'aws-cdk-lib';
@@ -40,6 +43,16 @@ export interface AgentCoreStackProps extends StackProps {
 
 /** Topic layout shared by the agent, the device API and MQTT devices. Keep in sync with devices/adapters/base.py. */
 const TOPIC_PREFIX = 'hackkit';
+
+/**
+ * A short, typeable name for the device API: https://r2r.avinashdalvi.com/events instead of the
+ * execute-api URL (which keeps working). The avinashdalvi.com zone is hosted in Route 53 in the team account.
+ * Set `zoneId` to '' to turn it off.
+ */
+const API_CUSTOM_DOMAIN = { domainName: 'r2r.avinashdalvi.com', zoneName: 'avinashdalvi.com', zoneId: 'ZR6Z046YX97UO' };
+
+/** A short name for the dashboard (CloudFront), in the same zone: https://ghosts.avinashdalvi.com. '' turns it off. */
+const UI_DOMAIN = 'ghosts.avinashdalvi.com';
 
 /**
  * One stack for the whole kit:
@@ -74,9 +87,9 @@ export class AgentCoreStack extends Stack {
       runtime: lambda.Runtime.PYTHON_3_13,
       handler: 'handler.handler',
       code: lambda.Code.fromAsset(path.join(repoRoot(), 'services', 'device_api')),
-      // API Gateway still cuts HTTP requests at 30 s; the longer timeout is for the async agent copy
-      // that POST /events starts (see handler.post_event).
-      timeout: Duration.seconds(120),
+      // API Gateway still cuts HTTP requests at 30 s. The longer timeout is for the async agent copy that POST /events
+      // starts (handler.post_event), which may run a waiting line right after its own turn (handler.run_turns).
+      timeout: Duration.seconds(300),
       retryAttempts: 0, // a retried async agent call would make a ghost say its line twice
       memorySize: 512,
       logGroup: new logs.LogGroup(this, 'DeviceApiLogs', {
@@ -118,6 +131,30 @@ export class AgentCoreStack extends Stack {
       ['/ask', apigw.HttpMethod.POST],
     ] as const) {
       httpApi.addRoutes({ path: route, methods: [method], integration });
+    }
+
+    // Custom domain for the API: a DNS-validated certificate, an API Gateway domain mapped to the default stage,
+    // and an alias record. All new resources: the execute-api URL is unchanged.
+    let apiCustomUrl: string | undefined;
+    if (API_CUSTOM_DOMAIN.zoneId) {
+      const zone = route53.HostedZone.fromHostedZoneAttributes(this, 'ApiZone', {
+        hostedZoneId: API_CUSTOM_DOMAIN.zoneId,
+        zoneName: API_CUSTOM_DOMAIN.zoneName,
+      });
+      const certificate = new acm.Certificate(this, 'ApiCertificate', {
+        domainName: API_CUSTOM_DOMAIN.domainName,
+        validation: acm.CertificateValidation.fromDns(zone),
+      });
+      const domain = new apigw.DomainName(this, 'ApiDomain', { domainName: API_CUSTOM_DOMAIN.domainName, certificate });
+      new apigw.ApiMapping(this, 'ApiDomainMapping', { api: httpApi, domainName: domain, stage: httpApi.defaultStage });
+      new route53.ARecord(this, 'ApiDomainRecord', {
+        zone,
+        recordName: API_CUSTOM_DOMAIN.domainName,
+        target: route53.RecordTarget.fromAlias(
+          new route53Targets.ApiGatewayv2DomainProperties(domain.regionalDomainName, domain.regionalHostedZoneId),
+        ),
+      });
+      apiCustomUrl = `https://${API_CUSTOM_DOMAIN.domainName}`;
     }
 
     // MQTT devices publish to hackkit/events/<deviceId>; the same Lambda ingests them.
@@ -171,8 +208,23 @@ export class AgentCoreStack extends Stack {
     const oac = new cloudfront.S3OriginAccessControl(this, 'DashboardOac', {
       originAccessControlName: `${this.stackName}-${this.region}-dashboard`,
     });
+    // The dashboard's custom domain needs its certificate in us-east-1, which is where this stack is.
+    const uiZone =
+      UI_DOMAIN && API_CUSTOM_DOMAIN.zoneId
+        ? route53.HostedZone.fromHostedZoneAttributes(this, 'UiZone', {
+            hostedZoneId: API_CUSTOM_DOMAIN.zoneId,
+            zoneName: API_CUSTOM_DOMAIN.zoneName,
+          })
+        : undefined;
+    const uiCertificate = uiZone
+      ? new acm.Certificate(this, 'UiCertificate', {
+          domainName: UI_DOMAIN,
+          validation: acm.CertificateValidation.fromDns(uiZone),
+        })
+      : undefined;
     const distribution = new cloudfront.Distribution(this, 'Dashboard', {
       defaultRootObject: 'index.html',
+      ...(uiCertificate ? { domainNames: [UI_DOMAIN], certificate: uiCertificate } : {}),
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(siteBucket, { originAccessControl: oac }),
         viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
@@ -189,7 +241,16 @@ export class AgentCoreStack extends Stack {
     });
 
     new CfnOutput(this, 'ApiUrl', { value: httpApi.apiEndpoint });
+    if (apiCustomUrl) new CfnOutput(this, 'ApiCustomUrl', { value: apiCustomUrl });
     new CfnOutput(this, 'DashboardUrl', { value: `https://${distribution.distributionDomainName}` });
+    if (uiZone) {
+      new route53.ARecord(this, 'UiDomainRecord', {
+        zone: uiZone,
+        recordName: UI_DOMAIN,
+        target: route53.RecordTarget.fromAlias(new route53Targets.CloudFrontTarget(distribution)),
+      });
+      new CfnOutput(this, 'UiUrl', { value: `https://${UI_DOMAIN}` });
+    }
     new CfnOutput(this, 'AgentRuntimeArn', { value: agent.runtimeArn });
     new CfnOutput(this, 'EventBusName', { value: bus.eventBusName });
     new CfnOutput(this, 'AudioBucketName', { value: audioBucket.bucketName });

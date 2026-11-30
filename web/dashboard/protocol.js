@@ -20,6 +20,7 @@
   var GHOST_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
   var ASSET_URL = /^(https?:\/\/|\/)/;
   var HTTP_URL = /^https?:\/\//;
+  var AUDIO_URL_MAX = 4096;
   var LOCALE = /^[a-z]{2,3}-[A-Z]{2}$/;
 
   function isObject(v) { return typeof v === 'object' && v !== null && !Array.isArray(v); }
@@ -38,7 +39,7 @@
     if (!isString(p.emotion, 1, 30)) return 'params.emotion is required';
     if (has(p, 'name') && !isString(p.name, 1, 60)) return 'params.name must be 1 to 60 characters';
     if (has(p, 'imageUrl') && !(isString(p.imageUrl, 1, 500) && ASSET_URL.test(p.imageUrl))) return 'params.imageUrl must be an https URL or a path starting with /';
-    if (has(p, 'audioUrl') && !(isString(p.audioUrl, 1, 4096) && HTTP_URL.test(p.audioUrl))) return 'params.audioUrl must be an http(s) URL';
+    if (has(p, 'audioUrl') && !(isString(p.audioUrl, 1, AUDIO_URL_MAX) && HTTP_URL.test(p.audioUrl))) return 'params.audioUrl must be an http(s) URL';
     if (has(p, 'text') && !isString(p.text, 1, 200)) return 'params.text must be 1 to 200 characters';
     if (has(p, 'asks') && typeof p.asks !== 'boolean') return 'params.asks must be a boolean';
     if (has(p, 'listenMs') && !isInt(p.listenMs, 5000, 120000)) return 'params.listenMs must be an integer from 5000 to 120000';
