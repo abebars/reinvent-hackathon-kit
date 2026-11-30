@@ -4,112 +4,199 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Fire TV Simulator</title>
+<title>Ghost Channels · Fire TV simulator</title>
 <!--
-  Mimic a Fire TV on a laptop: the page runs in a true 1920x1080 screen (scaled to fit), with the TV
+  Mimic a Fire TV on a laptop: the TV page runs in a true 1920x1080 screen (scaled to fit), with the TV
   safe area marked, an on-screen remote, and Fire TV limits you can switch on (no text-to-speech,
-  sound blocked until the first press, Polly audio). Keyboard also works: arrows, Enter = Select,
-  Backspace = Back, Space = Play/Pause.
+  sound blocked until the first press, Polly audio). The presenter panel sends lines to the real API
+  (docs/api.md) and shows the timeline. Keyboard: arrows, Enter = OK, Backspace = Back, Space = Play/Pause.
   Not a perfect copy of a real stick: speed, codecs and Silk quirks still need the real device.
 -->
 <style>
-  :root { --g:#7CFFB2; }
+  :root {
+    --bg:#05080a; --card:#0c1712; --card2:#0f1d16; --line:#1d3329; --line2:#2c4a3b;
+    --text:#E6F5EC; --muted:#8AA595; --g:#7CFFB2; --violet:#C8A2FF; --red:#EF476F; --amber:#FFD166;
+  }
   * { box-sizing:border-box; }
-  html, body { margin:0; height:100%; background:#05080a; color:#E6F5EC; font-family: system-ui, sans-serif; }
-  body { display:grid; grid-template-columns: 1fr 300px; gap:18px; padding:16px; }
-  .left { display:flex; flex-direction:column; gap:12px; min-width:0; }
-  .tv { position:relative; background:#000; border:14px solid #111; border-radius:18px; box-shadow:0 0 0 2px #222, 0 20px 60px #000;
-        overflow:hidden; align-self:center; aspect-ratio:16/9; width:100%; max-height:calc(100vh - 32px); }
+  html, body { margin:0; min-height:100%; background:var(--bg); color:var(--text); font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, input, select { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  code { font-family: ui-monospace, monospace; font-size:12px; background:#13261d; padding:1px 5px; border-radius:5px; }
+
+  /* Header */
+  .top { display:flex; align-items:center; gap:14px; padding:12px 18px; border-bottom:1px solid var(--line); background:#070d0a; position:sticky; top:0; z-index:5; }
+  .top h1 { margin:0; font-size:17px; color:var(--g); letter-spacing:.02em; text-shadow:0 0 14px rgba(124,255,178,.35); }
+  .top .sub { color:var(--muted); font-size:13px; }
+  .pill { margin-left:auto; display:flex; align-items:center; gap:8px; padding:5px 12px; border-radius:999px; border:1px solid var(--line2); background:var(--card); font-weight:600; font-size:13px; }
+  .pill::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--muted); }
+  .pill.live::before { background:#06D6A0; box-shadow:0 0 8px #06D6A0; }
+  .pill.bad::before { background:var(--red); }
+  .pill.paused::before { background:var(--amber); }
+
+  /* Layout */
+  main { display:grid; grid-template-columns: minmax(0, 1fr) 320px; gap:18px; padding:18px; align-items:start; }
+  @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+  .col { display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .card h2 { margin:0 0 10px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); display:flex; align-items:center; gap:8px; }
+  .card h2 .grow { flex:1; }
+
+  /* The TV */
+  .tvwrap { background:linear-gradient(#141414, #0b0b0b); border-radius:20px; padding:14px; box-shadow:0 0 0 1px #222, 0 24px 60px #000; }
+  .tv { position:relative; aspect-ratio:16/9; width:100%; overflow:hidden; border-radius:8px; background:#000; }
   .tv iframe { position:absolute; top:0; left:0; width:1920px; height:1080px; border:0; transform-origin:0 0; background:#0B1410; }
-  .safe { position:absolute; inset:5%; border:2px dashed rgba(255,209,102,.6); pointer-events:none; display:none; z-index:2; }
+  .safe { position:absolute; inset:5%; border:2px dashed rgba(255,209,102,.45); border-radius:4px; pointer-events:none; display:none; }
   .safe.on { display:block; }
-  .safe span { position:absolute; top:-1.6em; left:0; font-size:12px; color:#FFD166; }
-  aside { display:flex; flex-direction:column; gap:12px; font-size:14px; }
-  h1 { font-size:16px; margin:0; color:var(--g); }
-  fieldset { border:1px solid #1d3329; border-radius:10px; padding:10px; margin:0; }
-  legend { color:#8AA595; font-size:12px; padding:0 4px; }
-  label { display:flex; gap:8px; align-items:center; margin:4px 0; cursor:pointer; }
-  select, input[type=text] { width:100%; background:#0d1a14; color:#E6F5EC; border:1px solid #2c4a3b; border-radius:8px; padding:6px; font:inherit; }
-  .remote { background:#1a1a1a; border-radius:60px 60px 30px 30px; padding:22px 18px; display:grid; gap:12px; justify-items:center; }
-  .dpad { position:relative; width:170px; height:170px; border-radius:50%; background:#2a2a2a; }
-  .dpad button { position:absolute; width:56px; height:56px; border:0; background:transparent; color:#ccc; font-size:22px; cursor:pointer; }
-  .dpad .up { top:0; left:57px; } .dpad .down { bottom:0; left:57px; } .dpad .left { left:0; top:57px; } .dpad .right { right:0; top:57px; }
-  .dpad .ok { top:45px; left:45px; width:80px; height:80px; border-radius:50%; background:#3a3a3a; font-size:14px; font-weight:700; color:#fff; }
-  .keys { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
-  .keys button { width:52px; height:40px; border-radius:20px; border:0; background:#2a2a2a; color:#ddd; font-size:16px; cursor:pointer; }
-  button:active { filter:brightness(1.6); }
-  .presenter { background:#0d1a14; border:1px solid #1d3329; border-radius:12px; padding:10px 12px; font-size:13px; }
-  .presenter .bar { margin-bottom:8px; }
-  .scenes { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
-  .scenes button, #say button { background:#13261d; color:var(--g); border:1px solid #2c4a3b; border-radius:999px; padding:5px 11px; font:inherit; cursor:pointer; }
-  .scenes button:hover, #say button:hover { background:#1f4a35; }
-  .via { display:flex; flex-direction:column; gap:2px; margin-bottom:8px; font-size:12px; color:#8AA595; } .via b { color:#E6F5EC; }
-  #say { display:flex; gap:6px; margin-bottom:8px; } #say input { flex:1; }
-  #timeline { font-family: ui-monospace, monospace; font-size:12px; max-height:150px; overflow:auto; line-height:1.5; }
-  #timeline .agent { color:#7CFFB2; } #timeline .error { color:#EF476F; } #timeline .cmd { color:#C8A2FF; } #timeline .dev { color:#E6F5EC; }
-  #log { font-family: ui-monospace, monospace; font-size:11px; color:#8AA595; min-height:3em; }
-  .hint { color:#8AA595; font-size:12px; line-height:1.4; }
+  .tvbar { display:flex; align-items:center; gap:10px; margin-top:12px; flex-wrap:wrap; }
+  .tvbar .note { color:var(--muted); font-size:12px; margin-left:auto; display:flex; align-items:center; gap:6px; }
+  .tvbar .note i { width:18px; border-top:2px dashed rgba(255,209,102,.7); display:inline-block; }
+
+  .btn { border:1px solid var(--line2); background:var(--card2); border-radius:999px; padding:6px 14px; font-weight:600; transition: background .15s, border-color .15s; }
+  .btn:hover { background:#16301f; border-color:var(--g); }
+  .btn.warn { color:#FFB4B4; border-color:#5a2a2a; background:#1d1010; } .btn.warn:hover { background:#2a1414; border-color:#a04848; }
+  .btn.on { color:var(--g); border-color:var(--g); }
+  .btn.primary { background:var(--g); color:#06130d; border-color:var(--g); }
+
+  /* Presenter */
+  .scenes { display:grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap:8px; margin-bottom:12px; }
+  @media (min-width: 1500px) { .scenes { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  .scene { text-align:left; border:1px solid var(--line2); background:var(--card2); border-radius:12px; padding:8px 10px; display:flex; gap:9px; align-items:center; min-width:0; }
+  .scene:hover { border-color:var(--g); background:#13261d; }
+  .scene b { flex:none; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:#13261d; color:var(--g); font-size:12px; }
+  .scene span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:600; }
+  .row { display:flex; gap:8px; align-items:center; }
+  .seg { display:inline-flex; border:1px solid var(--line2); border-radius:999px; overflow:hidden; flex:none; }
+  .seg label { padding:6px 12px; cursor:pointer; font-size:13px; color:var(--muted); }
+  .seg input { display:none; }
+  .seg label:has(input:checked) { background:#13261d; color:var(--g); font-weight:700; }
+  .vianote { color:var(--muted); font-size:12px; margin:6px 0 12px; }
+  .say { display:flex; gap:8px; margin-bottom:12px; }
+  .say input { flex:1; min-width:0; background:#07110c; border:1px solid var(--line2); border-radius:999px; padding:8px 14px; }
+  .say input:focus { outline:none; border-color:var(--g); }
+
+  .timeline { border-top:1px solid var(--line); padding-top:10px; max-height:230px; overflow:auto; font-size:13px; }
+  .ev { display:grid; grid-template-columns: 70px 22px minmax(0, 1fr); gap:6px; padding:4px 0; border-bottom:1px dashed #13241b; align-items:start; }
+  .ev time { color:var(--muted); font-family: ui-monospace, monospace; font-size:12px; padding-top:1px; }
+  .ev .txt { overflow-wrap:anywhere; }
+  .ev.agent .txt { color:var(--g); } .ev.error .txt { color:var(--red); } .ev.cmd .txt { color:var(--violet); }
+  .ev .tag { color:var(--muted); font-size:12px; margin-right:6px; }
+  .empty { color:var(--muted); font-size:13px; padding:6px 0; }
+
+  /* Settings */
+  select, .field { width:100%; background:#07110c; border:1px solid var(--line2); border-radius:10px; padding:8px 10px; }
+  .field { margin-top:8px; font-size:12px; font-family: ui-monospace, monospace; }
+  .toggle { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 0; border-bottom:1px solid #13241b; cursor:pointer; }
+  .toggle:last-child { border-bottom:0; }
+  .toggle input { appearance:none; width:36px; height:20px; border-radius:999px; background:#26332c; position:relative; flex:none; transition: background .15s; cursor:pointer; }
+  .toggle input::after { content:""; position:absolute; top:3px; left:3px; width:14px; height:14px; border-radius:50%; background:#cfd8d3; transition: left .15s; }
+  .toggle input:checked { background:#1f6b48; } .toggle input:checked::after { left:19px; background:var(--g); }
+
+  /* Remote */
+  .remote { background:linear-gradient(#1e1e1e, #141414); border-radius:70px 70px 34px 34px; padding:22px 18px 18px; display:grid; gap:14px; justify-items:center; box-shadow: inset 0 1px 0 #2c2c2c; }
+  .dpad { position:relative; width:170px; height:170px; border-radius:50%; background:#262626; box-shadow: inset 0 0 0 2px #2f2f2f; }
+  .dpad button { position:absolute; width:56px; height:56px; border:0; background:transparent; color:#cfcfcf; font-size:20px; border-radius:50%; }
+  .dpad button:hover { color:#fff; }
+  .dpad .up { top:2px; left:57px; } .dpad .down { bottom:2px; left:57px; } .dpad .left { left:2px; top:57px; } .dpad .right { right:2px; top:57px; }
+  .dpad .ok { top:45px; left:45px; width:80px; height:80px; background:#353535; font-size:14px; font-weight:800; color:#fff; box-shadow:0 2px 0 #111; }
+  .keys { display:grid; grid-template-columns: repeat(3, 52px); gap:10px; }
+  .keys button { height:40px; border-radius:20px; border:0; background:#2a2a2a; color:#ddd; font-size:15px; }
+  .keys button:hover { background:#353535; }
+  button:active { filter:brightness(1.5); }
+  .pressed { text-align:center; color:var(--muted); font-family: ui-monospace, monospace; font-size:12px; min-height:18px; margin-top:8px; }
+  .tips { color:var(--muted); font-size:12px; line-height:1.6; }
+  .tips kbd { font-family: ui-monospace, monospace; font-size:11px; border:1px solid var(--line2); border-bottom-width:2px; border-radius:5px; padding:0 5px; color:var(--text); }
 </style>
 </head>
 <body>
-<div class="left">
-<div class="tv" id="tv">
-  <iframe id="screen" allow="autoplay" title="Fire TV screen"></iframe>
-  <div class="safe" id="safe"><span>TV safe area (5%)</span></div>
-</div>
-<section class="presenter" id="presenterPanel">
-  <div class="bar"><b>🎤 Presenter</b> <span class="hint">sends POST /events like the Bee (docs/api.md). Wakes the real agent.</span></div>
-  <div class="scenes">
-    <button data-line="I call upon the ghosts here present.">1 Summon</button>
-    <button data-line="Introduce yourself, ghosts.">2 Introduce</button>
-    <button data-line="Ghosts, what is the winner of this team going to spend their money on?">3 Question</button>
-    <button data-line="A very large team dinner.">4 Answer</button>
-    <button data-line="Ghosts, where should we keep all the photos from today?">5 Question 2</button>
-    <button data-line="Hey, I'm not answering that. I'm the one asking the questions here.">6 Decline</button>
+<header class="top">
+  <h1>👻 Ghost Channels</h1><span class="sub">Fire TV simulator</span>
+  <span class="pill" id="status">starting…</span>
+</header>
+<main>
+  <div class="col">
+    <section class="tvwrap">
+      <div class="tv" id="tv">
+        <iframe id="screen" allow="autoplay" title="Fire TV screen"></iframe>
+        <div class="safe" id="safe"></div>
+      </div>
+      <div class="tvbar">
+        <button class="btn" id="pause">⏸ Pause TV</button>
+        <button class="btn warn" id="clear">⏹ Clear stage</button>
+        <span class="note" id="safenote"><i></i> TV safe area (5%): keep faces and text inside</span>
+      </div>
+    </section>
+
+    <section class="card" id="presenterPanel">
+      <h2>🎤 Presenter <span class="grow"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">sends to the real agent</span></h2>
+      <div class="scenes">
+        <button class="scene" data-line="I call upon the ghosts here present."><b>1</b><span>Summon</span></button>
+        <button class="scene" data-line="Introduce yourself, ghosts."><b>2</b><span>Introduce</span></button>
+        <button class="scene" data-line="Ghosts, what is the winner of this team going to spend their money on?"><b>3</b><span>Question</span></button>
+        <button class="scene" data-line="A very large team dinner."><b>4</b><span>Answer</span></button>
+        <button class="scene" data-line="Ghosts, where should we keep all the photos from today?"><b>5</b><span>Question 2</span></button>
+        <button class="scene" data-line="Hey, I'm not answering that. I'm the one asking the questions here."><b>6</b><span>Decline</span></button>
+      </div>
+      <form class="say" id="say"><input type="text" id="line" placeholder="Type a presenter line… say “ghosts” to wake them"><button class="btn primary">Send</button></form>
+      <div class="row">
+        <div class="seg">
+          <label><input type="radio" name="via" value="events" checked> POST /events</label>
+          <label><input type="radio" name="via" value="ask"> POST /ask</label>
+        </div>
+      </div>
+      <div class="vianote" id="vianote">Like the Bee: wake word, 45 s reply window, shared demo session.</div>
+      <div class="timeline" id="timeline"><div class="empty">The timeline (GET /events) shows here after you send a line.</div></div>
+    </section>
   </div>
-  <div class="via"><label><input type="radio" name="via" value="events" checked> via <b>POST /events</b> (like the Bee: wake word, reply window, shared demo session)</label>
-    <label><input type="radio" name="via" value="ask"> via <b>POST /ask</b> (workaround: own session, waits for the agent)</label></div>
-  <form id="say"><input type="text" id="line" placeholder="Or type a presenter line… (say “ghosts” to wake them)"><button>Send</button></form>
-  <div id="timeline"><div class="hint">Timeline (GET /events) appears here once you send a line.</div></div>
-</section>
-</div>
-<aside>
-  <h1>📺 Fire TV simulator</h1>
-  <fieldset><legend>Show on the TV</legend>
-    <select id="app">
-      <option value="live" selected>LIVE: ghosts from the real agent (API)</option>
-      <option value="../ghost-talk.html">Scripted demo (no API, no agent)</option>
-      <option value="index.html">TV check page</option>
-    </select>
-    <input type="text" id="api" value="https://1aqpi6hisg.execute-api.us-east-1.amazonaws.com" placeholder="ApiUrl (docs/api.md)" style="margin-top:6px;display:none">
-  </fieldset>
-  <fieldset><legend>Fire TV limits</legend>
-    <label><input type="checkbox" id="notts" checked> No built-in voice (Silk)</label>
-    <label><input type="checkbox" id="autoplay" checked> Sound blocked until first press</label>
-    <label><input type="checkbox" id="polly" checked> Ghosts use Polly audio</label>
-    <label><input type="checkbox" id="safearea" checked> Show TV safe area</label>
-  </fieldset>
-  <div class="remote">
-    <div class="dpad">
-      <button class="up" data-key="ArrowUp">▲</button><button class="left" data-key="ArrowLeft">◀</button>
-      <button class="ok" data-key="Enter">OK</button>
-      <button class="right" data-key="ArrowRight">▶</button><button class="down" data-key="ArrowDown">▼</button>
-    </div>
-    <div class="keys">
-      <button data-key="Backspace" title="Back">↩</button><button data-key="Home" title="Home">⌂</button><button data-key="ContextMenu" title="Menu">☰</button>
-      <button data-key="MediaRewind" title="Rewind">⏪</button><button data-key=" " title="Play/Pause">⏯</button><button data-key="MediaFastForward" title="Fast forward">⏩</button>
-    </div>
-  </div>
-  <div id="log">Remote ready.</div>
-  <div class="hint">In the ghost show: OK starts, 1-6 aren't on a remote, so use OK for "Play all". Mac keys work too: arrows, Enter, Backspace, Space.</div>
-</aside>
+
+  <aside class="col">
+    <section class="card">
+      <h2>📺 On the TV</h2>
+      <select id="app">
+        <option value="live" selected>Live: ghosts from the real agent</option>
+        <option value="/ghost-talk.html">Scripted demo (no API, no agent)</option>
+        <option value="/tvtest/index.html">TV check page</option>
+      </select>
+      <input type="text" class="field" id="api" value="https://1aqpi6hisg.execute-api.us-east-1.amazonaws.com" placeholder="ApiUrl (docs/api.md)" spellcheck="false">
+    </section>
+
+    <section class="card">
+      <h2>⚙️ Fire TV limits</h2>
+      <label class="toggle">No built-in voice (Silk)<input type="checkbox" id="notts" checked></label>
+      <label class="toggle">Sound blocked until first press<input type="checkbox" id="autoplay" checked></label>
+      <label class="toggle">Ghosts use Polly audio<input type="checkbox" id="polly" checked></label>
+      <label class="toggle">Show TV safe area<input type="checkbox" id="safearea" checked></label>
+    </section>
+
+    <section class="card">
+      <h2>🎮 Remote</h2>
+      <div class="remote">
+        <div class="dpad">
+          <button class="up" data-key="ArrowUp" title="Up">▲</button><button class="left" data-key="ArrowLeft" title="Left">◀</button>
+          <button class="ok" data-key="Enter" title="OK / Select">OK</button>
+          <button class="right" data-key="ArrowRight" title="Right">▶</button><button class="down" data-key="ArrowDown" title="Down">▼</button>
+        </div>
+        <div class="keys">
+          <button data-key="Backspace" title="Back">↩</button><button data-key="Home" title="Home">⌂</button><button data-key="ContextMenu" title="Menu">☰</button>
+          <button data-key="MediaRewind" title="Rewind">⏪</button><button data-key=" " title="Play/Pause">⏯</button><button data-key="MediaFastForward" title="Fast forward">⏩</button>
+        </div>
+      </div>
+      <div class="pressed" id="log">Press OK once to unlock sound</div>
+    </section>
+
+    <section class="card tips">
+      <h2>⌨️ Tips</h2>
+      Mac keys work as the remote: <kbd>←↑↓→</kbd> <kbd>Enter</kbd> = OK, <kbd>⌫</kbd> = Back, <kbd>Space</kbd> = Play/Pause.<br>
+      Only one screen should watch <code>firetv-1</code>. Pause stops this TV collecting lines; to stop the Bee hearing the room, press <kbd>Ctrl</kbd>+<kbd>C</kbd> on <code>bee stream</code>.
+    </section>
+  </aside>
+</main>
 <script>
   const $ = id => document.getElementById(id);
   const frame = $('screen'), tv = $('tv');
   const KEYCODE = { ArrowUp: 38, ArrowDown: 40, ArrowLeft: 37, ArrowRight: 39, Enter: 13, Backspace: 8, ' ': 32,
                     Home: 36, ContextMenu: 93, MediaRewind: 227, MediaFastForward: 228 };
 
-  function fit() { const s = tv.clientWidth / 1920; frame.style.transform = `scale(${s})`; }
+  function fit() { frame.style.transform = `scale(${tv.clientWidth / 1920})`; }
   addEventListener('resize', fit); new ResizeObserver(fit).observe(tv);
 
   function load() {
@@ -122,68 +209,106 @@
     if ($('polly').checked) q.set('audio', 'polly');
     q.set('start', '1');
     let url = app;
-    if (app === 'live') { url = '../ghost-talk.html'; if ($('api').value) { q.set('api', $('api').value.trim()); q.set('device', 'firetv-1'); } }
+    if (app === 'live') { url = '/ghost-talk.html'; if ($('api').value) { q.set('api', $('api').value.trim()); q.set('device', 'firetv-1'); } }
+    else if (app === '/ghost-talk.html') q.set('scripted', '1');
     frame.src = `${url}?${q}`;
     $('safe').classList.toggle('on', $('safearea').checked);
+    $('safenote').style.visibility = $('safearea').checked ? 'visible' : 'hidden';
     setTimeout(() => frame.focus(), 300);
   }
   ['app', 'notts', 'autoplay', 'polly', 'safearea'].forEach(id => $(id).onchange = load);
+  $('api').onchange = load;
 
-  // ---- Presenter: POST /events in the Bee's shape, then watch GET /events (docs/api.md).
+  // ---- Status pill: mirrors the TV page's own status.
+  setInterval(() => {
+    const d = frame.contentWindow && frame.contentWindow.document, m = d && d.getElementById('mode');
+    const live = $('app').value === 'live', t = m ? m.textContent.trim() : '';
+    const pill = $('status');
+    if (!live) { pill.textContent = $('app').value === '/tvtest/index.html' ? 'TV check page' : 'Scripted demo'; pill.className = 'pill'; return; }
+    pill.textContent = t ? `Live · ${t.replace(/^⏸\s*/, '')}` : 'Live · connecting…';
+    pill.className = 'pill ' + (/paused/.test(t) ? 'paused' : /live/.test(t) ? 'live' : /offline/.test(t) ? 'bad' : '');
+  }, 700);
+
+  // ---- Presenter: POST /events in the Bee's shape (or POST /ask), then watch GET /events (docs/api.md).
   const apiBase = () => $('api').value.trim().replace(/\/+$/, '');
   let since = 0, watching = null;
   const ASK_SESSION = `ghost-simulator-session-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;   // 33+ chars
+  const VIA_NOTE = { events: 'Like the Bee: wake word, 45 s reply window, shared demo session.',
+                     ask: 'Workaround: its own session, waits up to 30 s for the agent. No reply window needed.' };
+  document.querySelectorAll('input[name=via]').forEach(r => r.onchange = () => { $('vianote').textContent = VIA_NOTE[r.value]; });
+
   async function sendLine(text) {
     if (!text.trim()) return;
     if ($('app').value !== 'live') { $('app').value = 'live'; load(); }          // show what the agent sends
     since = since || Date.now() - 2000;
     const via = document.querySelector('input[name=via]:checked').value;
     try {
-      if (via === 'ask') {                 // POST /ask: waits for the agent (up to 30 s), its own session for this page
-        addRow('dev', `→ "${text}"  (POST /ask, waiting for the agent…)`);
+      if (via === 'ask') {
+        addRow('dev', '🎤', `“${text}”`, 'POST /ask · waiting…');
         const res = await fetch(`${apiBase()}/ask`, { method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ prompt: `Someone near the Bee said: "${text}". Answer as the right ghost and show it on firetv-1.`,
                                  actorId: 'simulator', sessionId: ASK_SESSION }) });
-        const r = await res.json();
-        addRow(res.ok ? 'agent' : 'error', res.ok ? `← /ask replied (${res.status})` : `POST /ask failed (${res.status}): ${r.error || r.message || 'timeout?'}`);
+        const r = await res.json().catch(() => ({}));
+        addRow(res.ok ? 'agent' : 'error', res.ok ? '✅' : '⚠️', res.ok ? 'the agent replied' : `${r.error || r.message || 'timed out'}`, `POST /ask ${res.status}`);
       } else {
         const res = await fetch(`${apiBase()}/events`, { method: 'POST', headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ utterance: { text, speaker: 'presenter' } }) });
         const r = await res.json();
-        addRow('dev', `→ "${text}"  ${r.queued ? '(agent woken)' : '(stored only: no wake word / reply window)'}`);
+        addRow('dev', '🎤', `“${text}”`, r.queued ? 'agent woken' : 'stored only (no wake word)');
       }
-    } catch (err) { addRow('error', `POST /${via} failed: ${err.message}`); }
+    } catch (err) { addRow('error', '⚠️', err.message, `POST /${via} failed`); }
     if (!watching) watching = setInterval(watchTimeline, 2000);
   }
+
   const shown = new Set();
-  function addRow(cls, text) { const d = document.createElement('div'); d.className = cls; d.textContent = text;
-    const t = $('timeline'); if (t.querySelector('.hint')) t.innerHTML = ''; t.prepend(d); }
+  function addRow(cls, icon, text, tag = '', ts = Date.now()) {
+    const t = $('timeline'); if (t.querySelector('.empty')) t.innerHTML = '';
+    const d = document.createElement('div'); d.className = `ev ${cls}`;
+    const time = document.createElement('time'); time.textContent = new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const i = document.createElement('span'); i.textContent = icon;
+    const x = document.createElement('span'); x.className = 'txt';
+    if (tag) { const g = document.createElement('span'); g.className = 'tag'; g.textContent = tag; x.append(g); }
+    x.append(document.createTextNode(text));
+    d.append(time, i, x); t.prepend(d);
+  }
   async function watchTimeline() {
     try {
       const { events = [] } = await (await fetch(`${apiBase()}/events?since=${since}&limit=50`)).json();
       for (const e of events.reverse()) {
         if (shown.has(e.sk)) continue; shown.add(e.sk);
-        const d = e.data || {}, time = new Date(e.ts).toLocaleTimeString();
-        if (e.kind === 'agent.reply') addRow('agent', `${time} agent.reply: ${d.text || ''}`);
-        else if (e.kind === 'agent.error') addRow('error', `${time} agent.error: ${d.error || ''} ${d.message || ''}`);
-        else if (e.kind.startsWith('command.')) addRow('cmd', `${time} ${e.kind} ${d.ghostId || ''} ${d.state || ''} ${d.emotion || ''}${d.asks ? ' ASKS' : ''} ${d.text ? '“' + d.text + '”' : ''}`);
-        else if (e.kind !== 'remote.press') addRow('dev', `${time} ${e.kind} ${d.text ? '“' + d.text + '”' : ''}${d.woke ? ' (woke agent)' : ''}`);
+        const d = e.data || {};
+        if (e.kind === 'agent.reply') addRow('agent', '💬', d.text || '', 'agent', e.ts);
+        else if (e.kind === 'agent.error') addRow('error', '⚠️', `${d.error || ''} ${d.message || ''}`, 'agent error', e.ts);
+        else if (e.kind === 'command.ghost') addRow('cmd', d.audioUrl ? '🔊' : '👻',
+          d.text ? `“${d.text}”` : `${d.state || ''}`, `${d.ghostId || ''} · ${d.state || ''} · ${d.emotion || ''}${d.asks ? ' · asks' : ''}`, e.ts);
+        else if (e.kind.startsWith('command.')) addRow('cmd', '✨', e.kind.slice(8), 'command', e.ts);
+        else if (e.kind === 'bee.utterance') addRow('dev', '🐝', d.text ? `“${d.text}”` : '', d.woke ? 'Bee · woke the agent' : 'Bee', e.ts);
+        else if (e.kind !== 'remote.press') addRow('dev', '•', d.text || '', e.kind, e.ts);
       }
     } catch (_) {}
   }
+
+  // ---- TV controls
+  const tvApi = () => frame.contentWindow && frame.contentWindow.ghostTV;
+  $('pause').onclick = () => {
+    const t = tvApi(); if (!t || !t.pause) return;
+    if (t.isPaused()) { t.resume(); $('pause').textContent = '⏸ Pause TV'; $('pause').classList.remove('on'); addRow('dev', '▶', 'TV resumed'); }
+    else { t.pause(); $('pause').textContent = '▶ Resume TV'; $('pause').classList.add('on'); addRow('dev', '⏸', 'TV paused'); }
+  };
+  $('clear').onclick = () => { const t = tvApi(); if (t && t.clear) { t.clear(); addRow('dev', '⏹', 'stage cleared'); } };
+  frame.addEventListener('load', () => { $('pause').textContent = '⏸ Pause TV'; $('pause').classList.remove('on'); });
   document.querySelectorAll('[data-line]').forEach(b => b.onclick = () => sendLine(b.dataset.line));
   $('say').onsubmit = e => { e.preventDefault(); sendLine($('line').value); $('line').value = ''; };
-  $('api').onchange = load;
 
-  // The remote: send the same key events a Fire TV remote sends, into the TV page.
+  // ---- The remote: send the same key events a Fire TV remote sends, into the TV page.
   function press(key) {
     const w = frame.contentWindow; if (!w) return;
     const init = { key, code: key === ' ' ? 'Space' : key, keyCode: KEYCODE[key] || 0, which: KEYCODE[key] || 0, bubbles: true, cancelable: true };
     const target = w.document.activeElement || w.document.body;
     target.dispatchEvent(new w.KeyboardEvent('keydown', init));
     target.dispatchEvent(new w.KeyboardEvent('keyup', init));
-    if (key === 'Enter' && target.tagName === 'BUTTON') target.click();      // Select on a focused button presses it
-    $('log').textContent = `pressed ${key === ' ' ? 'Play/Pause' : key}`;
+    if (key === 'Enter' && target.tagName === 'BUTTON') target.click();      // OK on a focused button presses it
+    $('log').textContent = `pressed ${key === ' ' ? 'Play/Pause' : key === 'Enter' ? 'OK' : key}`;
   }
   document.querySelectorAll('[data-key]').forEach(b => b.onclick = () => { press(b.dataset.key); frame.focus(); });
   addEventListener('keydown', e => {                    // Mac keyboard as the remote while this page has focus
