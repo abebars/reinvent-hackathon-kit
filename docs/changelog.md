@@ -17,3 +17,4 @@ One line per meaningful change on game day (the AgentStop hook appends here).
 - 15:07 infra: one agent turn at a time per session; lines during a turn wait (newest kept) and run next, so the demo session cannot get stuck
 - 15:40 infra: short API URL https://r2r.avinashdalvi.com (ACM cert, API Gateway custom domain, Route 53 alias); the execute-api URL still works
 - 15:53 infra: dashboard at https://ghosts.avinashdalvi.com (ACM cert, CloudFront alias, Route 53 record); the cloudfront.net address still works
+- 16:05 device: séance page finds the API from config.json on the deployed dashboard (no ?api= needed)

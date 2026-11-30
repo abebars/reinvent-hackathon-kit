@@ -276,10 +276,13 @@
   }
 
   // Bee lines (and `make bee-say`) through the timeline. Only lines newer than page start count.
-  function startBee() {
+  // ?api= wins; otherwise config.json, which the deployed dashboard serves with the API's (custom-domain) URL.
+  async function startBee() {
     var api = params.get('api');
-    if (!api) return;
-    api = api.replace(/\/+$/, '');
+    if (!api) { try { api = (await (await fetch('config.json', { cache: 'no-store' })).json()).apiUrl; } catch (_) {} }
+    if (!api) { hud('no API: Bee off, keys and mic still work'); return; }
+    api = String(api).replace(/\/+$/, '');
+    hud('listening to the Bee via ' + api.replace(/^https:\/\//, ''));
     var since = String(Date.now()).padStart(13, '0'), seen = {};
     (async function poll() {
       try {
